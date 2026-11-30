@@ -1,0 +1,136 @@
+import { and, count, desc, eq, ilike } from 'drizzle-orm';
+import db from '../config/database.js';
+import { waitlistSubscribers } from '../../database/schema/index.js';
+import { normalizeEmail } from '../utils/emailValidator.js';
+
+/**
+ * Escapes SQL LIKE/ILIKE wildcard characters in user-provided search strings.
+ */
+function escapeLikePattern(value) {
+  return value.replace(/[%_\\]/g, '\\$&');
+}
+
+/**
+ * Registers a new subscriber on the waitlist.
+ * Checks for existing email first and prevents duplicates without altering existing consent.
+ */
+export async function registerSubscriber({ email, source = 'website', marketingConsent = false }) {
+  const normalizedEmail = normalizeEmail(email);
+
+  try {
+    const existing = await db
+      .select({ id: waitlistSubscribers.id })
+      .from(waitlistSubscribers)
+      .where(eq(waitlistSubscribers.email, normalizedEmail))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return {
+        alreadyRegistered: true,
+        subscriber: null,
+      };
+    }
+
+    const hasConsent = marketingConsent === true;
+    const now = new Date();
+
+    const [created] = await db
+      .insert(waitlistSubscribers)
+      .values({
+        email: normalizedEmail,
+        status: 'pending',
+        source,
+        marketingConsent: hasConsent,
+        consentAt: hasConsent ? now : null,
+      })
+      .returning({
+        id: waitlistSubscribers.id,
+        email: waitlistSubscribers.email,
+        status: waitlistSubscribers.status,
+        source: waitlistSubscribers.source,
+        marketingConsent: waitlistSubscribers.marketingConsent,
+        consentAt: waitlistSubscribers.consentAt,
+        createdAt: waitlistSubscribers.createdAt,
+      });
+
+    return {
+      alreadyRegistered: false,
+      subscriber: created,
+    };
+  } catch (error) {
+    // Handle concurrent duplicate insert race condition safely
+    if (error?.code === '23505') {
+      return {
+        alreadyRegistered: true,
+        subscriber: null,
+      };
+    }
+
+    const sanitizedError = new Error('Unable to process waitlist registration at this time.');
+    sanitizedError.statusCode = 500;
+    throw sanitizedError;
+  }
+}
+
+/**
+ * Lists waitlist subscribers with pagination, email search, and status filtering.
+ * Intended strictly for authenticated admin access.
+ */
+export async function listSubscribers({ page = 1, limit = 20, search, status } = {}) {
+  const conditions = [];
+
+  if (search) {
+    const escaped = escapeLikePattern(search.trim());
+    conditions.push(ilike(waitlistSubscribers.email, `%${escaped}%`));
+  }
+
+  if (status) {
+    conditions.push(eq(waitlistSubscribers.status, status));
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const offset = (page - 1) * limit;
+
+  try {
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(waitlistSubscribers)
+      .where(whereClause);
+
+    const totalCount = Number(total) || 0;
+    const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / limit);
+
+    const subscribers = await db
+      .select({
+        id: waitlistSubscribers.id,
+        email: waitlistSubscribers.email,
+        status: waitlistSubscribers.status,
+        source: waitlistSubscribers.source,
+        marketingConsent: waitlistSubscribers.marketingConsent,
+        consentAt: waitlistSubscribers.consentAt,
+        createdAt: waitlistSubscribers.createdAt,
+        updatedAt: waitlistSubscribers.updatedAt,
+      })
+      .from(waitlistSubscribers)
+      .where(whereClause)
+      .orderBy(desc(waitlistSubscribers.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    return {
+      subscribers,
+      pagination: {
+        page,
+        limit,
+        total: totalCount,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+  } catch {
+    const sanitizedError = new Error('Unable to retrieve waitlist subscribers at this time.');
+    sanitizedError.statusCode = 500;
+    throw sanitizedError;
+  }
+}
