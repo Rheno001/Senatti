@@ -17,12 +17,13 @@ export default function Gallery({ images }) {
     <div className="gallery" data-gallery>
       <div className="gallery-picture">
         <img
+          key={images[activeIndex].src}
           src={images[activeIndex].src}
           alt={images[activeIndex].alt}
           width={623}
           height={836}
-          className={isSample ? 'sample' : ''}
-          fetchpriority="high"
+          className={`${isSample ? 'sample ' : ''}gallery-img-anim`.trim()}
+          fetchPriority="high"
         />
       </div>
       <div className="gallery-controls" role="group" aria-label="Garment images">

@@ -1,7 +1,8 @@
 import { and, count, desc, eq, ilike } from 'drizzle-orm';
 import db from '../config/database.js';
-import { waitlistSubscribers } from '../../database/schema/index.js';
+import { emailLogs, waitlistSubscribers } from '../../database/schema/index.js';
 import { normalizeEmail } from '../utils/emailValidator.js';
+import { sendWaitlistConfirmationEmail } from './email.service.js';
 
 /**
  * Escapes SQL LIKE/ILIKE wildcard characters in user-provided search strings.
@@ -14,9 +15,13 @@ function escapeLikePattern(value) {
  * Registers a new subscriber on the waitlist.
  * Checks for existing email first and prevents duplicates without altering existing consent.
  */
-export async function registerSubscriber({ email, source = 'website', marketingConsent = false }) {
+export async function registerSubscriber(
+  { email, source = 'website', marketingConsent = false },
+  { emailSender = sendWaitlistConfirmationEmail } = {}
+) {
   const normalizedEmail = normalizeEmail(email);
 
+  let created;
   try {
     const existing = await db
       .select({ id: waitlistSubscribers.id })
@@ -28,13 +33,14 @@ export async function registerSubscriber({ email, source = 'website', marketingC
       return {
         alreadyRegistered: true,
         subscriber: null,
+        emailSent: false,
       };
     }
 
     const hasConsent = marketingConsent === true;
     const now = new Date();
 
-    const [created] = await db
+    [created] = await db
       .insert(waitlistSubscribers)
       .values({
         email: normalizedEmail,
@@ -52,17 +58,13 @@ export async function registerSubscriber({ email, source = 'website', marketingC
         consentAt: waitlistSubscribers.consentAt,
         createdAt: waitlistSubscribers.createdAt,
       });
-
-    return {
-      alreadyRegistered: false,
-      subscriber: created,
-    };
   } catch (error) {
     // Handle concurrent duplicate insert race condition safely
     if (error?.code === '23505') {
       return {
         alreadyRegistered: true,
         subscriber: null,
+        emailSent: false,
       };
     }
 
@@ -70,6 +72,51 @@ export async function registerSubscriber({ email, source = 'website', marketingC
     sanitizedError.statusCode = 500;
     throw sanitizedError;
   }
+
+  // Subscriber is persisted; create email log, send confirmation, and update log.
+  // Any email provider or logging error must not roll back or fail the registration.
+  let emailSent = false;
+  let emailLogId = null;
+
+  try {
+    const [logEntry] = await db
+      .insert(emailLogs)
+      .values({
+        subscriberId: created.id,
+        recipient: created.email,
+        emailType: 'waitlist_confirmation',
+        status: 'pending',
+      })
+      .returning({ id: emailLogs.id });
+
+    emailLogId = logEntry?.id || null;
+  } catch {
+    // Proceed to attempt email delivery even if initial log insert fails
+  }
+
+  const emailResult = await emailSender({ to: created.email });
+  emailSent = Boolean(emailResult?.success);
+
+  if (emailLogId) {
+    try {
+      await db
+        .update(emailLogs)
+        .set({
+          status: emailSent ? 'sent' : 'failed',
+          providerId: emailResult?.providerId || null,
+          sentAt: emailSent ? new Date() : null,
+        })
+        .where(eq(emailLogs.id, emailLogId));
+    } catch {
+      // Do not fail registration if updating email log fails
+    }
+  }
+
+  return {
+    alreadyRegistered: false,
+    subscriber: created,
+    emailSent,
+  };
 }
 
 /**

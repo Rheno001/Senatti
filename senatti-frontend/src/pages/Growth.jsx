@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Gallery from '../components/Gallery';
 import Enquiry from '../components/Enquiry';
+import Reveal from '../components/Reveal';
 import { useMeta } from '../hooks/useMeta';
 import growthImg from '../assets/media/growth.webp';
 import growthSample from '../assets/media/growth-sample.webp';
@@ -71,10 +72,12 @@ export default function Growth() {
         emailBody="Hello Senatti, I would like to enquire about Growth in Deep Olive from Collection 001 — Becoming. Please share release and fitting details."
       />
 
-      <Link className="next-look" to="/clarity">
-        <span className="eyebrow">Next look</span>
-        <span>Clarity</span>
-      </Link>
+      <Reveal variant="up">
+        <Link className="next-look" to="/clarity">
+          <span className="eyebrow">Next look</span>
+          <span>Clarity</span>
+        </Link>
+      </Reveal>
     </>
   );
 }

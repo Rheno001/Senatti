@@ -1,4 +1,5 @@
 import LookCard from './LookCard';
+import Reveal from './Reveal';
 import convictionImg from '../assets/media/conviction.webp';
 import growthImg from '../assets/media/growth.webp';
 import clarityImg from '../assets/media/clarity.webp';
@@ -39,8 +40,10 @@ const looks = [
 export default function LooksGrid() {
   return (
     <div className="looks-grid">
-      {looks.map((look) => (
-        <LookCard key={look.name} {...look} />
+      {looks.map((look, index) => (
+        <Reveal key={look.name} variant="up" delay={index * 120} style={{ minWidth: 0 }}>
+          <LookCard {...look} />
+        </Reveal>
       ))}
     </div>
   );

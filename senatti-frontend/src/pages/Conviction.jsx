@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Gallery from '../components/Gallery';
 import Enquiry from '../components/Enquiry';
+import Reveal from '../components/Reveal';
 import { useMeta } from '../hooks/useMeta';
 import convictionImg from '../assets/media/conviction.webp';
 import convictionSample from '../assets/media/conviction-sample.webp';
@@ -71,10 +72,12 @@ export default function Conviction() {
         emailBody="Hello Senatti, I would like to enquire about Conviction in Black from Collection 001 — Becoming. Please share release and fitting details."
       />
 
-      <Link className="next-look" to="/growth">
-        <span className="eyebrow">Next look</span>
-        <span>Growth</span>
-      </Link>
+      <Reveal variant="up">
+        <Link className="next-look" to="/growth">
+          <span className="eyebrow">Next look</span>
+          <span>Growth</span>
+        </Link>
+      </Reveal>
     </>
   );
 }

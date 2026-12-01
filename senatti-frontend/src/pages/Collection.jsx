@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Thread from '../components/Thread';
 import LooksGrid from '../components/LooksGrid';
 import Invitation from '../components/Invitation';
+import Reveal from '../components/Reveal';
 import { useMeta } from '../hooks/useMeta';
 import convictionSample from '../assets/media/conviction-sample.webp';
 
@@ -23,21 +24,21 @@ export default function Collection() {
       <LooksGrid />
 
       <section className="collection-essay">
-        <div className="essay-photo">
+        <Reveal variant="scale" className="essay-photo">
           <img
             src={convictionSample}
             alt="A detail from the original Conviction sample, where embroidered squares meet a solid line."
             loading="lazy"
           />
-        </div>
-        <div>
+        </Reveal>
+        <Reveal variant="up" delay={140}>
           <p className="eyebrow">The collection story</p>
           <h2>From a point<br />to <em>a line.</em></h2>
           <p className="body-text">
             Becoming began with the space between an idea and the decision to act. Its signature moves from separate marks into one continuous line. You can read it on the front of Conviction.
           </p>
           <Link className="text-link" to="/conviction" style={{ marginTop: '1rem' }}>See the detail</Link>
-        </div>
+        </Reveal>
       </section>
 
       <Invitation />

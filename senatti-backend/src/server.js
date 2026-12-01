@@ -4,7 +4,7 @@ import { testDatabaseConnection, pool } from './config/database.js';
 
 const PORT = env.PORT || 5000;
 
-const server = app.listen(PORT, async () => {
+const server = app.listen(PORT, '0.0.0.0', async () => {
   console.log(`\n=================================================`);
   console.log(`  Senatti Backend API`);
   console.log(`  Running on: http://localhost:${PORT}`);

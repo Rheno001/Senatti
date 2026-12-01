@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Gallery from '../components/Gallery';
 import Enquiry from '../components/Enquiry';
+import Reveal from '../components/Reveal';
 import { useMeta } from '../hooks/useMeta';
 import clarityImg from '../assets/media/clarity.webp';
 import claritySample from '../assets/media/clarity-sample.webp';
@@ -71,10 +72,12 @@ export default function Clarity() {
         emailBody="Hello Senatti, I would like to enquire about Clarity in Stone Grey from Collection 001 — Becoming. Please share release and fitting details."
       />
 
-      <Link className="next-look" to="/conviction">
-        <span className="eyebrow">Next look</span>
-        <span>Conviction</span>
-      </Link>
+      <Reveal variant="up">
+        <Link className="next-look" to="/conviction">
+          <span className="eyebrow">Next look</span>
+          <span>Conviction</span>
+        </Link>
+      </Reveal>
     </>
   );
 }

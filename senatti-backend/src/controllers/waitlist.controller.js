@@ -45,7 +45,10 @@ export async function joinWaitlist(req, res, next) {
 
     return res.status(201).json({
       status: 'success',
-      message: 'Successfully joined the waitlist.',
+      emailSent: result.emailSent,
+      message: result.emailSent
+        ? 'Successfully joined the waitlist. A confirmation email has been sent.'
+        : 'You have been added to the waitlist, though we could not send a confirmation email right now.',
       data: result.subscriber,
     });
   } catch (error) {

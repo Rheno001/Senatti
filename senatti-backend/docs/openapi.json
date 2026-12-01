@@ -1,0 +1,620 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Senatti API",
+    "description": "REST API for the Senatti ecommerce backend, built with Node.js, Express.js, Neon PostgreSQL, and Drizzle ORM. All endpoints are served under the `/api/v1` base path. Public endpoints require no authentication, while admin endpoints require authentication and admin authorization (currently gated with HTTP 503 until authentication is implemented).",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000",
+      "description": "Local development server"
+    },
+    {
+      "url": "https://api.your-senatti-domain.com",
+      "description": "Production server (placeholder - replace with deployed backend URL)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Public service health and status endpoints."
+    },
+    {
+      "name": "Waitlist",
+      "description": "Public waitlist registration endpoints."
+    },
+    {
+      "name": "Admin Waitlist",
+      "description": "Protected administrative endpoints for managing waitlist subscribers. Currently returns 503 Service Unavailable until authentication and admin authorization are implemented."
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "API health check",
+        "description": "Public endpoint that verifies the Senatti Express API is running and returns current server metadata including timestamp, active environment, and process uptime in seconds.",
+        "operationId": "getHealth",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "API is healthy and running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                },
+                "example": {
+                  "status": "ok",
+                  "message": "Senatti API is running",
+                  "timestamp": "2026-11-30T14:52:00.000Z",
+                  "environment": "development",
+                  "uptime": 42.185
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "statusCode": 500,
+                  "message": "Internal Server Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/waitlist": {
+      "post": {
+        "tags": ["Waitlist"],
+        "summary": "Register for the waitlist",
+        "description": "Public endpoint to register an email address on the Senatti waitlist. Email addresses are trimmed, converted to lowercase, and validated. Duplicate registrations are prevented without altering an existing subscriber's marketing consent. Consent timestamp (`consentAt`) is recorded only when `marketingConsent` is `true`.",
+        "operationId": "joinWaitlist",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "description": "Waitlist subscriber registration payload.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitlistRegistrationRequest"
+              },
+              "examples": {
+                "withConsent": {
+                  "summary": "Registration with marketing consent",
+                  "value": {
+                    "email": "customer@example.com",
+                    "source": "website",
+                    "marketingConsent": true
+                  }
+                },
+                "minimal": {
+                  "summary": "Minimal registration (uses defaults)",
+                  "value": {
+                    "email": "customer@example.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Subscriber successfully registered on the waitlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistRegistrationSuccessResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "message": "Successfully joined the waitlist.",
+                  "data": {
+                    "id": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3",
+                    "email": "customer@example.com",
+                    "status": "pending",
+                    "source": "website",
+                    "marketingConsent": true,
+                    "consentAt": "2026-11-30T14:24:46.936Z",
+                    "createdAt": "2026-11-30T14:24:47.594Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed for one or more request body fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "message": "Invalid waitlist registration data.",
+                  "errors": [
+                    {
+                      "field": "email",
+                      "message": "Please provide a valid email address"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The email address is already registered on the waitlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistConflictResponse"
+                },
+                "example": {
+                  "status": "conflict",
+                  "alreadyRegistered": true,
+                  "message": "This email is already registered on the waitlist."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "statusCode": 500,
+                  "message": "Unable to process waitlist registration at this time."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/waitlist": {
+      "get": {
+        "tags": ["Admin Waitlist"],
+        "summary": "List waitlist subscribers (Admin)",
+        "description": "Protected administrative endpoint to list waitlist subscribers with pagination, email substring search, and status filtering. Requires authentication and admin authorization. **Current status:** Authentication has not been implemented yet, so the `requireAdminAuth` middleware currently rejects all requests with `503 Service Unavailable` to avoid exposing subscriber data.",
+        "operationId": "getWaitlistSubscribers",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "1-based page number for pagination.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "example": 1
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum number of records to return per page (1 to 100).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "example": 20
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "Optional case-insensitive email substring filter (trimmed, max 254 characters).",
+            "schema": {
+              "type": "string",
+              "maxLength": 254
+            },
+            "example": "example.com"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Optional subscriber status filter.",
+            "schema": {
+              "$ref": "#/components/schemas/SubscriberStatus"
+            },
+            "example": "pending"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of waitlist subscribers (returned once admin authentication is enabled).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWaitlistListResponse"
+                },
+                "example": {
+                  "status": "success",
+                  "data": [
+                    {
+                      "id": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3",
+                      "email": "customer@example.com",
+                      "status": "pending",
+                      "source": "website",
+                      "marketingConsent": true,
+                      "consentAt": "2026-11-30T14:24:46.936Z",
+                      "createdAt": "2026-11-30T14:24:47.594Z",
+                      "updatedAt": "2026-11-30T14:24:47.594Z"
+                    }
+                  ],
+                  "pagination": {
+                    "page": 1,
+                    "limit": 20,
+                    "total": 1,
+                    "totalPages": 1,
+                    "hasNextPage": false,
+                    "hasPreviousPage": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter(s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "message": "Invalid query parameters.",
+                  "errors": [
+                    {
+                      "field": "limit",
+                      "message": "Too big: expected number to be <=100"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "statusCode": 500,
+                  "message": "Unable to retrieve waitlist subscribers at this time."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint is currently unavailable because authentication and admin authorization are not yet implemented.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerErrorResponse"
+                },
+                "example": {
+                  "status": "error",
+                  "statusCode": 503,
+                  "message": "This admin endpoint is currently unavailable until authentication and admin authorization are implemented."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Admin authentication token (planned). Currently enforced via `requireAdminAuth` middleware returning 503 until authentication and admin RBAC are implemented."
+      }
+    },
+    "schemas": {
+      "SubscriberStatus": {
+        "type": "string",
+        "enum": ["pending", "confirmed", "unsubscribed"],
+        "description": "Waitlist subscription status."
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status", "message", "timestamp", "environment", "uptime"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "message": {
+            "type": "string",
+            "example": "Senatti API is running"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T14:52:00.000Z"
+          },
+          "environment": {
+            "type": "string",
+            "enum": ["development", "production", "test"],
+            "example": "development"
+          },
+          "uptime": {
+            "type": "number",
+            "description": "Node.js process uptime in seconds.",
+            "example": 42.185
+          }
+        }
+      },
+      "WaitlistRegistrationRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "description": "Subscriber email address. Whitespace is trimmed and characters are converted to lowercase before validation and storage.",
+            "example": "customer@example.com"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "default": "website",
+            "description": "Optional identifier indicating where the subscriber signed up.",
+            "example": "website"
+          },
+          "marketingConsent": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether the subscriber explicitly opted in to marketing communications.",
+            "example": false
+          }
+        }
+      },
+      "WaitlistSubscriber": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "status",
+          "source",
+          "marketingConsent",
+          "consentAt",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "customer@example.com"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriberStatus"
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "example": "website"
+          },
+          "marketingConsent": {
+            "type": "boolean",
+            "example": true
+          },
+          "consentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "example": "2026-11-30T14:24:46.936Z"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T14:24:47.594Z"
+          }
+        }
+      },
+      "AdminWaitlistSubscriber": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WaitlistSubscriber"
+          },
+          {
+            "type": "object",
+            "required": ["updatedAt"],
+            "properties": {
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "example": "2026-11-30T14:24:47.594Z"
+              }
+            }
+          }
+        ]
+      },
+      "WaitlistRegistrationSuccessResponse": {
+        "type": "object",
+        "required": ["status", "message", "data"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "message": {
+            "type": "string",
+            "example": "Successfully joined the waitlist."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WaitlistSubscriber"
+          }
+        }
+      },
+      "WaitlistConflictResponse": {
+        "type": "object",
+        "required": ["status", "alreadyRegistered", "message"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "conflict"
+          },
+          "alreadyRegistered": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "This email is already registered on the waitlist."
+          }
+        }
+      },
+      "PaginationMetadata": {
+        "type": "object",
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "totalPages",
+          "hasNextPage",
+          "hasPreviousPage"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 20
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": false
+          },
+          "hasPreviousPage": {
+            "type": "boolean",
+            "example": false
+          }
+        }
+      },
+      "AdminWaitlistListResponse": {
+        "type": "object",
+        "required": ["status", "data", "pagination"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "success"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminWaitlistSubscriber"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        }
+      },
+      "ValidationIssue": {
+        "type": "object",
+        "required": ["field", "message"],
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "email"
+          },
+          "message": {
+            "type": "string",
+            "example": "Please provide a valid email address"
+          }
+        }
+      },
+      "ValidationErrorResponse": {
+        "type": "object",
+        "required": ["status", "message", "errors"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "error"
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid waitlist registration data."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            }
+          }
+        }
+      },
+      "ServerErrorResponse": {
+        "type": "object",
+        "required": ["status", "statusCode", "message"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "error"
+          },
+          "statusCode": {
+            "type": "integer",
+            "example": 500
+          },
+          "message": {
+            "type": "string",
+            "example": "Internal Server Error"
+          }
+        }
+      }
+    }
+  }
+}

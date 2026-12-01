@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import Thread from '../components/Thread';
 import { useMeta } from '../hooks/useMeta';
 import corridorImg from '../assets/media/corridor.webp';
+import { joinWaitlist } from '../services/api';
 
 export default function Waitlist() {
   useMeta(
@@ -10,12 +11,19 @@ export default function Waitlist() {
   );
 
   const [submitted, setSubmitted] = useState(false);
-  const [draftLink, setDraftLink] = useState('#');
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState(null); // { type: 'success'|'conflict'|'error', message: string }
   const nameRef = useRef(null);
+  const emailRef = useRef(null);
   const headingRef = useRef(null);
 
-  function handleSubmit(e) {
+  function handleNameInput() {
+    if (nameRef.current) nameRef.current.setCustomValidity('');
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
+
     const form = e.target;
     const name = form.elements.namedItem('name').value.trim();
     if (!name) {
@@ -23,33 +31,54 @@ export default function Waitlist() {
       nameRef.current.reportValidity();
       return;
     }
+    nameRef.current.setCustomValidity('');
+
     const email = form.elements.namedItem('email').value.trim();
     const look = form.elements.namedItem('look').value;
-    const body = [
-      'Hello Senatti,', '',
-      'I would like to receive release updates for Collection 001 — Becoming.',
-      '', 'Name: ' + name, 'Email: ' + email,
-      ...(look ? ['Piece of interest: ' + look] : []), '', 'Thank you.'
-    ].join('\n');
+    const source = look ? `waitlist-${look.toLowerCase()}` : 'waitlist-website';
 
-    setDraftLink(
-      'mailto:info@senatti.co?subject=' +
-      encodeURIComponent('Becoming — waitlist request') +
-      '&body=' + encodeURIComponent(body)
-    );
-    setSubmitted(true);
-    setTimeout(() => headingRef.current?.focus(), 50);
+    setLoading(true);
+    setFeedback(null);
+
+    const result = await joinWaitlist({ email, source, marketingConsent: false });
+
+    setLoading(false);
+
+    if (result.outcome === 'success') {
+      setSubmitted(true);
+      setTimeout(() => headingRef.current?.focus(), 50);
+      return;
+    }
+
+    if (result.outcome === 'conflict') {
+      setFeedback({ type: 'conflict', message: result.message });
+      return;
+    }
+
+    if (result.outcome === 'validation') {
+      // Surface first field-level error on the matching input if possible
+      const emailError = result.errors?.find((e) => e.field === 'email');
+      if (emailError && emailRef.current) {
+        emailRef.current.setCustomValidity(emailError.message);
+        emailRef.current.reportValidity();
+        emailRef.current.addEventListener(
+          'input',
+          () => emailRef.current && emailRef.current.setCustomValidity(''),
+          { once: true }
+        );
+      }
+      setFeedback({ type: 'error', message: result.message });
+      return;
+    }
+
+    // network or server error
+    setFeedback({ type: 'error', message: result.message });
   }
 
   function handleEdit() {
     setSubmitted(false);
+    setFeedback(null);
     setTimeout(() => nameRef.current?.focus(), 50);
-  }
-
-  function handleNameInput() {
-    if (nameRef.current) {
-      nameRef.current.setCustomValidity('');
-    }
   }
 
   return (
@@ -76,7 +105,7 @@ export default function Waitlist() {
         </p>
 
         {!submitted && (
-          <form id="wait-form" onSubmit={handleSubmit}>
+          <form id="wait-form" onSubmit={handleSubmit} noValidate>
             <label htmlFor="full-name">Full name</label>
             <input
               ref={nameRef}
@@ -87,10 +116,12 @@ export default function Waitlist() {
               autoComplete="name"
               placeholder="Your name"
               onInput={handleNameInput}
+              disabled={loading}
             />
 
             <label htmlFor="email">Email address</label>
             <input
+              ref={emailRef}
               name="email"
               id="email"
               type="email"
@@ -98,37 +129,55 @@ export default function Waitlist() {
               maxLength={200}
               autoComplete="email"
               placeholder="you@example.com"
+              disabled={loading}
             />
 
             <label htmlFor="look">
               Piece of interest <small>(optional)</small>
             </label>
-            <select name="look" id="look">
+            <select name="look" id="look" disabled={loading}>
               <option value="">The collection</option>
               <option>Conviction</option>
               <option>Growth</option>
               <option>Clarity</option>
             </select>
 
+            {feedback && (
+              <p className={`wait-feedback wait-feedback--${feedback.type}`} role="alert">
+                {feedback.message}
+              </p>
+            )}
+
             <p className="privacy-note">
-              Prepare an email request to the House. You can review it before sending.
+              Your details are used solely to send you release correspondence from the House.
             </p>
-            <button type="submit" className="button dark-button">Prepare my request</button>
+            <button
+              type="submit"
+              className="button dark-button"
+              disabled={loading}
+              aria-busy={loading}
+            >
+              {loading ? 'Sending\u2026' : 'Join the waitlist'}
+            </button>
           </form>
         )}
 
         {submitted && (
           <div className="draft-state" id="draft-state">
-            <h2 tabIndex={-1} id="draft-heading" ref={headingRef}>Your request is ready.</h2>
+            <h2 tabIndex={-1} id="draft-heading" ref={headingRef}>
+              You&rsquo;re on the list.
+            </h2>
             <p className="body-text">
-              Open the draft in your email app and send it to the House to request release updates.
+              Thank you for joining the Senatti waitlist. A confirmation has been sent to your
+              inbox. You will receive private correspondence when new details about Collection 001
+              are shared.
             </p>
-            <a href={draftLink} id="draft-link" className="button dark-button">Open email draft</a>
             <button type="button" id="edit-request" className="text-link" onClick={handleEdit}>
-              Edit my details
+              Use a different email
             </button>
             <p className="plain-contact">
-              Prefer to write directly? <a href="mailto:info@senatti.co">info@senatti.co</a>
+              Questions?{' '}
+              <a href="mailto:info@senatti.co">info@senatti.co</a>
             </p>
           </div>
         )}
