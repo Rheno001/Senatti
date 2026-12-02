@@ -2,6 +2,8 @@ import { pgTable, uuid, text, boolean, timestamp } from 'drizzle-orm/pg-core';
 
 export const waitlistSubscribers = pgTable('waitlist_subscribers', {
   id: uuid('id').defaultRandom().primaryKey(),
+  firstName: text('first_name'),
+  lastName: text('last_name'),
   email: text('email').notNull().unique(),
   status: text('status', { enum: ['pending', 'confirmed', 'unsubscribed'] })
     .notNull()

@@ -11,41 +11,70 @@ export default function Waitlist() {
   );
 
   const [submitted, setSubmitted] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [feedback, setFeedback] = useState(null); // { type: 'success'|'conflict'|'error', message: string }
-  const nameRef = useRef(null);
+  const [feedback, setFeedback] = useState(null);
+  const firstNameRef = useRef(null);
+  const lastNameRef = useRef(null);
   const emailRef = useRef(null);
   const headingRef = useRef(null);
 
-  function handleNameInput() {
-    if (nameRef.current) nameRef.current.setCustomValidity('');
+  function clearValidity(ref) {
+    if (ref.current) ref.current.setCustomValidity('');
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
 
     const form = e.target;
-    const name = form.elements.namedItem('name').value.trim();
-    if (!name) {
-      nameRef.current.setCustomValidity('Please enter your name.');
-      nameRef.current.reportValidity();
+    const firstName = form.elements.namedItem('firstName').value.trim();
+    if (!firstName) {
+      firstNameRef.current.setCustomValidity('Please enter your first name.');
+      firstNameRef.current.reportValidity();
       return;
     }
-    nameRef.current.setCustomValidity('');
+    firstNameRef.current.setCustomValidity('');
+
+    const lastName = form.elements.namedItem('lastName').value.trim();
+    if (!lastName) {
+      lastNameRef.current.setCustomValidity('Please enter your last name.');
+      lastNameRef.current.reportValidity();
+      return;
+    }
+    lastNameRef.current.setCustomValidity('');
 
     const email = form.elements.namedItem('email').value.trim();
+    if (!email) {
+      emailRef.current.setCustomValidity('Please enter your email address.');
+      emailRef.current.reportValidity();
+      return;
+    }
+    emailRef.current.setCustomValidity('');
+
     const look = form.elements.namedItem('look').value;
     const source = look ? `waitlist-${look.toLowerCase()}` : 'waitlist-website';
 
     setLoading(true);
     setFeedback(null);
 
-    const result = await joinWaitlist({ email, source, marketingConsent: false });
+    const result = await joinWaitlist({
+      firstName,
+      lastName,
+      email,
+      source,
+      marketingConsent: false,
+    });
 
     setLoading(false);
 
     if (result.outcome === 'success') {
+      setSuccessMessage(result.message);
       setSubmitted(true);
+      try {
+        localStorage.setItem('senatti_waitlist_joined', '1');
+      } catch {
+        // Ignore storage errors
+      }
       setTimeout(() => headingRef.current?.focus(), 50);
       return;
     }
@@ -56,29 +85,33 @@ export default function Waitlist() {
     }
 
     if (result.outcome === 'validation') {
-      // Surface first field-level error on the matching input if possible
-      const emailError = result.errors?.find((e) => e.field === 'email');
-      if (emailError && emailRef.current) {
-        emailRef.current.setCustomValidity(emailError.message);
-        emailRef.current.reportValidity();
-        emailRef.current.addEventListener(
+      const refMap = {
+        firstName: firstNameRef,
+        lastName: lastNameRef,
+        email: emailRef,
+      };
+      const firstIssue = result.errors?.[0];
+      const targetRef = firstIssue ? refMap[firstIssue.field] : null;
+      if (targetRef?.current) {
+        targetRef.current.setCustomValidity(firstIssue.message);
+        targetRef.current.reportValidity();
+        targetRef.current.addEventListener(
           'input',
-          () => emailRef.current && emailRef.current.setCustomValidity(''),
+          () => targetRef.current && targetRef.current.setCustomValidity(''),
           { once: true }
         );
       }
-      setFeedback({ type: 'error', message: result.message });
+      setFeedback({ type: 'error', message: firstIssue?.message || result.message });
       return;
     }
 
-    // network or server error
     setFeedback({ type: 'error', message: result.message });
   }
 
   function handleEdit() {
     setSubmitted(false);
     setFeedback(null);
-    setTimeout(() => nameRef.current?.focus(), 50);
+    setTimeout(() => firstNameRef.current?.focus(), 50);
   }
 
   return (
@@ -106,18 +139,36 @@ export default function Waitlist() {
 
         {!submitted && (
           <form id="wait-form" onSubmit={handleSubmit} noValidate>
-            <label htmlFor="full-name">Full name</label>
-            <input
-              ref={nameRef}
-              name="name"
-              id="full-name"
-              required
-              maxLength={90}
-              autoComplete="name"
-              placeholder="Your name"
-              onInput={handleNameInput}
-              disabled={loading}
-            />
+            <div className="name-row">
+              <div>
+                <label htmlFor="first-name">First name</label>
+                <input
+                  ref={firstNameRef}
+                  name="firstName"
+                  id="first-name"
+                  required
+                  maxLength={80}
+                  autoComplete="given-name"
+                  placeholder="First name"
+                  onInput={() => clearValidity(firstNameRef)}
+                  disabled={loading}
+                />
+              </div>
+              <div>
+                <label htmlFor="last-name">Last name</label>
+                <input
+                  ref={lastNameRef}
+                  name="lastName"
+                  id="last-name"
+                  required
+                  maxLength={80}
+                  autoComplete="family-name"
+                  placeholder="Last name"
+                  onInput={() => clearValidity(lastNameRef)}
+                  disabled={loading}
+                />
+              </div>
+            </div>
 
             <label htmlFor="email">Email address</label>
             <input
@@ -129,6 +180,7 @@ export default function Waitlist() {
               maxLength={200}
               autoComplete="email"
               placeholder="you@example.com"
+              onInput={() => clearValidity(emailRef)}
               disabled={loading}
             />
 
@@ -168,9 +220,8 @@ export default function Waitlist() {
               You&rsquo;re on the list.
             </h2>
             <p className="body-text">
-              Thank you for joining the Senatti waitlist. A confirmation has been sent to your
-              inbox. You will receive private correspondence when new details about Collection 001
-              are shared.
+              {successMessage ||
+                'Thank you for joining the Senatti waitlist. You will receive private correspondence when new details about Collection 001 are shared.'}
             </p>
             <button type="button" id="edit-request" className="text-link" onClick={handleEdit}>
               Use a different email

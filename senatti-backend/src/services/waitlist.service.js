@@ -16,10 +16,12 @@ function escapeLikePattern(value) {
  * Checks for existing email first and prevents duplicates without altering existing consent.
  */
 export async function registerSubscriber(
-  { email, source = 'website', marketingConsent = false },
+  { firstName, lastName, email, source = 'website', marketingConsent = false },
   { emailSender = sendWaitlistConfirmationEmail } = {}
 ) {
   const normalizedEmail = normalizeEmail(email);
+  const trimmedFirstName = typeof firstName === 'string' ? firstName.trim() : null;
+  const trimmedLastName = typeof lastName === 'string' ? lastName.trim() : null;
 
   let created;
   try {
@@ -43,6 +45,8 @@ export async function registerSubscriber(
     [created] = await db
       .insert(waitlistSubscribers)
       .values({
+        firstName: trimmedFirstName,
+        lastName: trimmedLastName,
         email: normalizedEmail,
         status: 'pending',
         source,
@@ -51,6 +55,8 @@ export async function registerSubscriber(
       })
       .returning({
         id: waitlistSubscribers.id,
+        firstName: waitlistSubscribers.firstName,
+        lastName: waitlistSubscribers.lastName,
         email: waitlistSubscribers.email,
         status: waitlistSubscribers.status,
         source: waitlistSubscribers.source,
@@ -94,7 +100,7 @@ export async function registerSubscriber(
     // Proceed to attempt email delivery even if initial log insert fails
   }
 
-  const emailResult = await emailSender({ to: created.email });
+  const emailResult = await emailSender({ to: created.email, firstName: created.firstName });
   emailSent = Boolean(emailResult?.success);
 
   if (emailLogId) {
@@ -150,6 +156,8 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
     const subscribers = await db
       .select({
         id: waitlistSubscribers.id,
+        firstName: waitlistSubscribers.firstName,
+        lastName: waitlistSubscribers.lastName,
         email: waitlistSubscribers.email,
         status: waitlistSubscribers.status,
         source: waitlistSubscribers.source,

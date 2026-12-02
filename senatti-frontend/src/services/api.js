@@ -14,17 +14,29 @@ const BASE_URL = import.meta.env.VITE_API_URL ?? '';
  */
 
 /**
- * Submits an email address to the waitlist registration endpoint.
- * @param {{ email: string; source?: string; marketingConsent?: boolean }} payload
+ * Submits subscriber details to the waitlist registration endpoint.
+ * @param {{ firstName: string; lastName: string; email: string; source?: string; marketingConsent?: boolean }} payload
  * @returns {Promise<WaitlistResult>}
  */
-export async function joinWaitlist({ email, source = 'website', marketingConsent = false }) {
+export async function joinWaitlist({
+  firstName,
+  lastName,
+  email,
+  source = 'website',
+  marketingConsent = false,
+}) {
   let response;
   try {
     response = await fetch(`${BASE_URL}/api/v1/waitlist`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), source, marketingConsent }),
+      body: JSON.stringify({
+        firstName: (firstName ?? '').trim(),
+        lastName: (lastName ?? '').trim(),
+        email: (email ?? '').trim().toLowerCase(),
+        source,
+        marketingConsent,
+      }),
     });
   } catch {
     return {

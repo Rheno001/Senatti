@@ -92,6 +92,8 @@
                 "withConsent": {
                   "summary": "Registration with marketing consent",
                   "value": {
+                    "firstName": "Amara",
+                    "lastName": "Okafor",
                     "email": "customer@example.com",
                     "source": "website",
                     "marketingConsent": true
@@ -100,6 +102,8 @@
                 "minimal": {
                   "summary": "Minimal registration (uses defaults)",
                   "value": {
+                    "firstName": "Amara",
+                    "lastName": "Okafor",
                     "email": "customer@example.com"
                   }
                 }
@@ -117,9 +121,12 @@
                 },
                 "example": {
                   "status": "success",
-                  "message": "Successfully joined the waitlist.",
+                  "emailSent": true,
+                  "message": "Successfully joined the waitlist. A confirmation email has been sent.",
                   "data": {
                     "id": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3",
+                    "firstName": "Amara",
+                    "lastName": "Okafor",
                     "email": "customer@example.com",
                     "status": "pending",
                     "source": "website",
@@ -256,6 +263,8 @@
                   "data": [
                     {
                       "id": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3",
+                      "firstName": "Amara",
+                      "lastName": "Okafor",
                       "email": "customer@example.com",
                       "status": "pending",
                       "source": "website",
@@ -377,8 +386,22 @@
       },
       "WaitlistRegistrationRequest": {
         "type": "object",
-        "required": ["email"],
+        "required": ["firstName", "lastName", "email"],
         "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Subscriber first name (trimmed).",
+            "example": "Amara"
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Subscriber last name (trimmed).",
+            "example": "Okafor"
+          },
           "email": {
             "type": "string",
             "format": "email",
@@ -418,6 +441,16 @@
             "type": "string",
             "format": "uuid",
             "example": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Amara"
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Okafor"
           },
           "email": {
             "type": "string",

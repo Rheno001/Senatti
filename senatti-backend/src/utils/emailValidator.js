@@ -20,9 +20,25 @@ export const emailSchema = z
   .email('Please provide a valid email address');
 
 /**
+ * Zod schema for validating person names (firstName / lastName).
+ */
+export function createNameSchema(label) {
+  return z
+    .string({
+      required_error: `${label} is required`,
+      invalid_type_error: `${label} must be a string`,
+    })
+    .trim()
+    .min(1, `${label} is required`)
+    .max(80, `${label} must be 80 characters or fewer`);
+}
+
+/**
  * Zod schema for POST /api/v1/waitlist request body.
  */
 export const waitlistRegistrationSchema = z.object({
+  firstName: createNameSchema('First name'),
+  lastName: createNameSchema('Last name'),
   email: emailSchema,
   source: z
     .string({ invalid_type_error: 'Source must be a string' })

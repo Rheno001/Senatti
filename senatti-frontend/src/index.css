@@ -764,6 +764,17 @@ details[open] > summary:after { content: "−"; }
 
 /* ── Form styles ── */
 #wait-form { margin-top: 2rem; }
+.name-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+@media (max-width: 480px) {
+  .name-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
 form label {
   display: block;
   font-size: 0.91rem;
@@ -1257,6 +1268,130 @@ select {
 
 #mobile-menu:not([hidden]) {
   animation: menuSlideDown 0.28s var(--ease-editorial) both;
+}
+
+/* ── Waitlist Popup Modal ── */
+@keyframes modalBackdropFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.waitlist-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(24, 15, 11, 0.58);
+  backdrop-filter: blur(3px);
+  animation: modalBackdropFade 0.35s var(--ease-editorial) both;
+}
+
+.waitlist-modal {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  padding: clamp(2rem, 4vw, 3rem) clamp(1.5rem, 3.8vw, 2.75rem);
+  box-shadow: 0 24px 60px rgba(17, 10, 6, 0.28);
+  animation: modalCardRise 0.45s var(--ease-editorial) both;
+}
+
+.waitlist-modal-close {
+  position: absolute;
+  top: 0.9rem;
+  right: 1rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-soft);
+  font-size: 1.55rem;
+  line-height: 1;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+.waitlist-modal-close:hover {
+  color: var(--color-ink);
+  transform: scale(1.06);
+}
+
+.waitlist-modal-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-soft);
+}
+.waitlist-modal-eyebrow .thread {
+  color: var(--color-gold);
+}
+
+.waitlist-modal h2 {
+  font-size: clamp(2.1rem, 3.6vw, 2.85rem);
+  line-height: 1.05;
+  margin: 0.9rem 0 0.75rem;
+}
+
+.waitlist-modal-desc {
+  margin-bottom: 1.5rem;
+}
+
+.waitlist-modal-form label {
+  display: block;
+  font-size: 0.91rem;
+  margin-bottom: 0.45rem;
+}
+
+.waitlist-modal-form input {
+  margin-bottom: 1rem;
+}
+
+.waitlist-modal-submit {
+  width: 100%;
+}
+
+.waitlist-modal-footer {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.waitlist-modal-later {
+  background: none;
+  border: 0;
+  padding: 0.2rem 0;
+  font-size: 0.85rem;
+  color: var(--color-soft);
+  transition: color 0.2s ease;
+}
+.waitlist-modal-later:hover {
+  color: var(--color-ink);
+}
+
+.waitlist-modal-success {
+  animation: senattiRise 0.5s var(--ease-editorial) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
