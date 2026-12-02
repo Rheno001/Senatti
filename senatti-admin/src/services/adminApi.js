@@ -1,4 +1,8 @@
-const BASE_URL = import.meta.env.VITE_API_URL ?? '';
+const configuredBaseUrl = import.meta.env.VITE_API_URL?.trim();
+
+const BASE_URL = (configuredBaseUrl || (import.meta.env.PROD
+  ? 'https://senatti.onrender.com/api/v1'
+  : '/api/v1')).replace(/\/+$/, '');
 
 async function request(path, options = {}) {
   let res;
@@ -35,12 +39,12 @@ async function request(path, options = {}) {
 }
 
 export async function fetchAdminSession() {
-  const res = await request('/api/v1/admin/auth/me', { method: 'GET' });
+  const res = await request('/admin/auth/me', { method: 'GET' });
   return res.data.admin;
 }
 
 export async function loginAdmin({ email, password }) {
-  const res = await request('/api/v1/admin/auth/login', {
+  const res = await request('/admin/auth/login', {
     method: 'POST',
     body: JSON.stringify({
       email: email.trim().toLowerCase(),
@@ -51,7 +55,7 @@ export async function loginAdmin({ email, password }) {
 }
 
 export async function logoutAdmin() {
-  return request('/api/v1/admin/auth/logout', { method: 'POST' });
+  return request('/admin/auth/logout', { method: 'POST' });
 }
 
 export async function fetchWaitlistSubscribers({ page = 1, limit = 15, search = '' } = {}) {
@@ -63,5 +67,5 @@ export async function fetchWaitlistSubscribers({ page = 1, limit = 15, search = 
     params.set('search', search.trim());
   }
 
-  return request(`/api/v1/admin/waitlist?${params.toString()}`, { method: 'GET' });
+  return request(`/admin/waitlist?${params.toString()}`, { method: 'GET' });
 }

@@ -17,21 +17,33 @@ app.set('trust proxy', 1);
 // Security middleware
 app.use(helmet());
 
-// CORS configuration allowing both customer frontend and admin dashboard origins
-const allowedOrigins = [env.FRONTEND_URL, env.ADMIN_URL]
+// CORS configuration allowing only the configured customer/admin origins
+const allowedOrigins = [
+  'https://admin-senatti.netlify.app',
+  'https://senatti.co',
+  'https://www.senatti.co',
+  'http://localhost:5173',
+  'http://localhost:5174',
+  env.FRONTEND_URL,
+  env.ADMIN_URL,
+]
   .flatMap((value) => (typeof value === 'string' ? value.split(',') : []))
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+const allowedOriginSet = new Set(allowedOrigins);
 
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOriginSet.has(origin)) {
         return callback(null, true);
       }
-      return callback(null, false);
+      return callback(new Error(`Origin not allowed by CORS: ${origin}`));
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
