@@ -1,0 +1,67 @@
+const BASE_URL = import.meta.env.VITE_API_URL ?? '';
+
+async function request(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      credentials: 'include',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+  } catch {
+    const err = new Error('Unable to connect to the Senatti server. Please try again.');
+    err.status = 0;
+    throw err;
+  }
+
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+
+  if (!res.ok) {
+    const err = new Error(body?.message || 'Request failed.');
+    err.status = res.status;
+    err.errors = body?.errors || [];
+    throw err;
+  }
+
+  return body;
+}
+
+export async function fetchAdminSession() {
+  const res = await request('/api/v1/admin/auth/me', { method: 'GET' });
+  return res.data.admin;
+}
+
+export async function loginAdmin({ email, password }) {
+  const res = await request('/api/v1/admin/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      password,
+    }),
+  });
+  return res.data.admin;
+}
+
+export async function logoutAdmin() {
+  return request('/api/v1/admin/auth/logout', { method: 'POST' });
+}
+
+export async function fetchWaitlistSubscribers({ page = 1, limit = 15, search = '' } = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (search.trim()) {
+    params.set('search', search.trim());
+  }
+
+  return request(`/api/v1/admin/waitlist?${params.toString()}`, { method: 'GET' });
+}

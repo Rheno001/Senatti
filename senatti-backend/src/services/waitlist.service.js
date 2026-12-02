@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import db from '../config/database.js';
 import { emailLogs, waitlistSubscribers } from '../../database/schema/index.js';
 import { normalizeEmail } from '../utils/emailValidator.js';
@@ -126,15 +126,23 @@ export async function registerSubscriber(
 }
 
 /**
- * Lists waitlist subscribers with pagination, email search, and status filtering.
- * Intended strictly for authenticated admin access.
+ * Lists waitlist subscribers with pagination, name/email search, and optional status filtering.
+ * Intended strictly for authenticated admin access; exposes only required dashboard fields.
  */
 export async function listSubscribers({ page = 1, limit = 20, search, status } = {}) {
   const conditions = [];
 
   if (search) {
     const escaped = escapeLikePattern(search.trim());
-    conditions.push(ilike(waitlistSubscribers.email, `%${escaped}%`));
+    const pattern = `%${escaped}%`;
+    conditions.push(
+      or(
+        ilike(waitlistSubscribers.email, pattern),
+        ilike(waitlistSubscribers.firstName, pattern),
+        ilike(waitlistSubscribers.lastName, pattern),
+        sql`concat_ws(' ', ${waitlistSubscribers.firstName}, ${waitlistSubscribers.lastName}) ILIKE ${pattern}`
+      )
+    );
   }
 
   if (status) {
@@ -145,6 +153,10 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
   const offset = (page - 1) * limit;
 
   try {
+    const [{ totalSignups }] = await db
+      .select({ totalSignups: count() })
+      .from(waitlistSubscribers);
+
     const [{ total }] = await db
       .select({ total: count() })
       .from(waitlistSubscribers)
@@ -159,12 +171,7 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
         firstName: waitlistSubscribers.firstName,
         lastName: waitlistSubscribers.lastName,
         email: waitlistSubscribers.email,
-        status: waitlistSubscribers.status,
-        source: waitlistSubscribers.source,
-        marketingConsent: waitlistSubscribers.marketingConsent,
-        consentAt: waitlistSubscribers.consentAt,
         createdAt: waitlistSubscribers.createdAt,
-        updatedAt: waitlistSubscribers.updatedAt,
       })
       .from(waitlistSubscribers)
       .where(whereClause)
@@ -173,6 +180,7 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
       .offset(offset);
 
     return {
+      totalSignups: Number(totalSignups) || 0,
       subscribers,
       pagination: {
         page,

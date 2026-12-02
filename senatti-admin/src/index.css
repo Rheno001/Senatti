@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "House Book";
+  src: url("/fonts/lmroman17-regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "House Book";
+  src: url("/fonts/lmroman12-italic.otf") format("opentype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme {
+  --color-ivory: #f4f1eb;
+  --color-black: #0d0d0d;
+  --color-burgundy: #3b2321;
+  --color-gold: #b08d57;
+  --color-olive: #4b543b;
+  --color-grey: #8b8a86;
+  --color-ink: #2e2420;
+  --color-soft: #63584f;
+  --color-rule: #cfc7bc;
+  --font-serif: "House Book", Baskerville, "Times New Roman", serif;
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-serif-house {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}

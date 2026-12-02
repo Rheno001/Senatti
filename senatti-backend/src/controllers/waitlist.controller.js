@@ -76,6 +76,9 @@ export async function getWaitlistSubscribers(req, res, next) {
 
     return res.status(200).json({
       status: 'success',
+      summary: {
+        totalSignups: result.totalSignups,
+      },
       data: result.subscribers,
       pagination: result.pagination,
     });

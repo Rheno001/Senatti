@@ -13,6 +13,8 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional().default(''),
   RESEND_FROM_EMAIL: z.string().optional().default(''),
   FRONTEND_URL: z.string().default('http://localhost:5173'),
+  ADMIN_URL: z.string().default('http://localhost:5174'),
+  ADMIN_AUTH_SECRET: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

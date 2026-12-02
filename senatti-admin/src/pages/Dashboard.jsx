@@ -1,0 +1,270 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { fetchWaitlistSubscribers } from '../services/adminApi';
+import wordmark from '../assets/wordmark.svg';
+
+const PAGE_SIZE = 15;
+
+function formatFullName(firstName, lastName) {
+  const parts = [firstName, lastName]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : '—';
+}
+
+function formatDate(isoString) {
+  if (!isoString) return '—';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export default function Dashboard() {
+  const { admin, logout, clearSession } = useAuth();
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+
+  const [totalSignups, setTotalSignups] = useState(0);
+  const [subscribers, setSubscribers] = useState([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadWaitlist() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetchWaitlistSubscribers({
+          page,
+          limit: PAGE_SIZE,
+          search: debouncedSearch,
+        });
+
+        if (!active) return;
+        setTotalSignups(res.summary?.totalSignups ?? 0);
+        setSubscribers(res.data ?? []);
+        setPagination(
+          res.pagination ?? {
+            page,
+            limit: PAGE_SIZE,
+            total: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          }
+        );
+      } catch (err) {
+        if (!active) return;
+        if (err.status === 401 || err.status === 403) {
+          clearSession();
+          return;
+        }
+        setError(err.message || 'Unable to load waitlist data.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadWaitlist();
+    return () => {
+      active = false;
+    };
+  }, [page, debouncedSearch, clearSession]);
+
+  const startItem = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const endItem = Math.min(pagination.page * pagination.limit, pagination.total);
+
+  return (
+    <div className="min-h-screen bg-ivory text-ink flex flex-col">
+      <header className="border-b border-rule bg-ivory">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-18 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img src={wordmark} alt="Senatti" className="w-28 sm:w-32 h-auto" />
+            <span className="hidden sm:inline-block h-4 w-px bg-rule" aria-hidden="true" />
+            <span className="hidden sm:inline-block text-[11px] uppercase tracking-[0.18em] text-soft font-medium">
+              Admin
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:inline text-xs text-soft">{admin?.email}</span>
+            <button
+              type="button"
+              onClick={logout}
+              className="border border-[#817368] px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-burgundy hover:text-ivory hover:border-burgundy transition-colors cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12">
+        <div className="mb-8">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-soft font-medium mb-2">
+            Collection 001 · Becoming
+          </p>
+          <h1 className="text-4xl sm:text-5xl text-ink">Waitlist overview</h1>
+        </div>
+
+        {/* Summary metric */}
+        <section aria-label="Waitlist summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+          <div className="border border-rule bg-[#efeae1] p-6">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-soft font-medium">
+              Total waitlist signups
+            </p>
+            <p className="mt-3 text-4xl sm:text-5xl font-serif-house text-ink">
+              {loading && subscribers.length === 0 ? '—' : totalSignups.toLocaleString()}
+            </p>
+          </div>
+        </section>
+
+        {/* Search & Subscriber List */}
+        <section aria-label="Waitlist subscribers" className="border border-rule bg-ivory">
+          <div className="p-5 sm:p-6 border-b border-rule flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl text-ink">Subscribers</h2>
+              <p className="text-xs text-soft mt-1">
+                {debouncedSearch
+                  ? `${pagination.total} matching ${pagination.total === 1 ? 'record' : 'records'}`
+                  : 'Chronological list of waitlist registrations'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-80">
+              <label htmlFor="subscriber-search" className="sr-only">
+                Search by name or email
+              </label>
+              <input
+                id="subscriber-search"
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by name or email..."
+                className="w-full h-10 px-3 bg-transparent border border-[#a89c90] text-sm text-ink focus:outline-2 focus:outline-gold focus:outline-offset-2"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  className="h-10 px-3 border border-rule text-xs text-soft hover:text-ink transition-colors cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          {error && (
+            <div className="p-5 sm:p-6 border-b border-rule">
+              <p
+                role="alert"
+                className="text-xs leading-relaxed px-3 py-2.5 bg-[#fdf3f3] text-[#7a2d2d] border-l-2 border-[#c0665e]"
+              >
+                {error}
+              </p>
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-rule bg-[#efeae1] text-[11px] uppercase tracking-[0.15em] text-soft">
+                  <th className="py-3.5 px-5 sm:px-6 font-medium">Full name</th>
+                  <th className="py-3.5 px-5 sm:px-6 font-medium">Email</th>
+                  <th className="py-3.5 px-5 sm:px-6 font-medium text-right">Signed up</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rule text-sm">
+                {loading ? (
+                  <tr>
+                    <td colSpan={3} className="py-10 px-6 text-center text-soft">
+                      Loading subscribers…
+                    </td>
+                  </tr>
+                ) : subscribers.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="py-10 px-6 text-center text-soft">
+                      {debouncedSearch
+                        ? `No subscribers found matching "${debouncedSearch}".`
+                        : 'No waitlist signups yet.'}
+                    </td>
+                  </tr>
+                ) : (
+                  subscribers.map((sub) => (
+                    <tr key={sub.id} className="hover:bg-[#efeae1]/60 transition-colors">
+                      <td className="py-3.5 px-5 sm:px-6 font-medium text-ink">
+                        {formatFullName(sub.firstName, sub.lastName)}
+                      </td>
+                      <td className="py-3.5 px-5 sm:px-6 text-soft break-all">{sub.email}</td>
+                      <td className="py-3.5 px-5 sm:px-6 text-soft text-right whitespace-nowrap">
+                        {formatDate(sub.createdAt)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          <div className="p-4 sm:px-6 border-t border-rule flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-soft">
+            <span>
+              {pagination.total === 0
+                ? 'Showing 0 records'
+                : `Showing ${startItem}–${endItem} of ${pagination.total}`}
+            </span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={loading || !pagination.hasPreviousPage}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3.5 py-1.5 border border-rule text-ink hover:border-ink disabled:opacity-40 disabled:cursor-default transition-colors cursor-pointer"
+              >
+                Previous
+              </button>
+              <span className="px-2">
+                Page {pagination.totalPages === 0 ? 0 : pagination.page} of {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={loading || !pagination.hasNextPage}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3.5 py-1.5 border border-rule text-ink hover:border-ink disabled:opacity-40 disabled:cursor-default transition-colors cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
