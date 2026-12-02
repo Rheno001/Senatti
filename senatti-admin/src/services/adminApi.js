@@ -1,8 +1,6 @@
 const configuredBaseUrl = import.meta.env.VITE_API_URL?.trim();
 
-const BASE_URL = (configuredBaseUrl || (import.meta.env.PROD
-  ? 'https://senatti.onrender.com/api/v1'
-  : '/api/v1')).replace(/\/+$/, '');
+const BASE_URL = (configuredBaseUrl || '/api/v1').replace(/\/+$/, '');
 
 async function request(path, options = {}) {
   let res;
