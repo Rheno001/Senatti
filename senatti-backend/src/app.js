@@ -19,6 +19,7 @@ app.use(helmet());
 
 // CORS configuration allowing only the configured customer/admin origins
 const allowedOrigins = [
+  'https://admin.senatti.co',
   'https://admin-senatti.netlify.app',
   'https://senatti.co',
   'https://www.senatti.co',
