@@ -1,6 +1,4 @@
-const configuredBaseUrl = import.meta.env.VITE_API_URL?.trim();
-
-const BASE_URL = (configuredBaseUrl || '/api/v1').replace(/\/+$/, '');
+const BASE_URL = '/api/v1';
 
 async function request(path, options = {}) {
   let res;
