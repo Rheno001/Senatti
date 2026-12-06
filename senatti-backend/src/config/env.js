@@ -15,6 +15,16 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().default('http://localhost:5173'),
   ADMIN_URL: z.string().default('http://localhost:5174'),
   ADMIN_AUTH_SECRET: z.string().optional().default(''),
+  BACKEND_URL: z.string().optional().default(''),
+  UNSUBSCRIBE_SECRET: z.string().optional().default(''),
+  RESEND_WEBHOOK_SECRET: z.string().optional().default(''),
+  RESEND_RATE_LIMIT_MS: z
+    .string()
+    .default('600')
+    .transform((val) => {
+      const parsed = parseInt(val, 10);
+      return Number.isFinite(parsed) && parsed >= 100 ? parsed : 600;
+    }),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -54,7 +54,12 @@ export async function logoutAdmin() {
   return request('/admin/auth/logout', { method: 'POST' });
 }
 
-export async function fetchWaitlistSubscribers({ page = 1, limit = 15, search = '' } = {}) {
+export async function fetchWaitlistSubscribers({
+  page = 1,
+  limit = 15,
+  search = '',
+  eligibleOnly = false,
+} = {}) {
   const params = new URLSearchParams({
     page: String(page),
     limit: String(limit),
@@ -62,6 +67,62 @@ export async function fetchWaitlistSubscribers({ page = 1, limit = 15, search = 
   if (search.trim()) {
     params.set('search', search.trim());
   }
+  if (eligibleOnly) {
+    params.set('eligibleOnly', 'true');
+  }
 
   return request(`/admin/waitlist?${params.toString()}`, { method: 'GET' });
+}
+
+export async function previewCampaignEmail({ subject, message, sampleSubscriberId }) {
+  return request('/admin/campaigns/preview', {
+    method: 'POST',
+    body: JSON.stringify({
+      subject,
+      message,
+      ...(sampleSubscriberId ? { sampleSubscriberId } : {}),
+    }),
+  });
+}
+
+export async function sendTestCampaignEmail({ subject, message }) {
+  return request('/admin/campaigns/test', {
+    method: 'POST',
+    body: JSON.stringify({ subject, message }),
+  });
+}
+
+export async function createEmailCampaign({
+  subject,
+  message,
+  mode,
+  subscriberIds = [],
+  idempotencyKey,
+}) {
+  return request('/admin/campaigns', {
+    method: 'POST',
+    body: JSON.stringify({
+      subject,
+      message,
+      mode,
+      subscriberIds,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+    }),
+  });
+}
+
+export async function fetchCampaignHistory({ page = 1, limit = 15 } = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return request(`/admin/campaigns?${params.toString()}`, { method: 'GET' });
+}
+
+export async function fetchCampaignDetails(campaignId) {
+  return request(`/admin/campaigns/${campaignId}`, { method: 'GET' });
+}
+
+export async function retryCampaignFailed(campaignId) {
+  return request(`/admin/campaigns/${campaignId}/retry`, { method: 'POST' });
 }

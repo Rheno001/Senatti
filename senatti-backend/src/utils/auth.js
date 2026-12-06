@@ -131,3 +131,113 @@ export function parseCookies(cookieHeader) {
 
   return cookies;
 }
+
+/**
+ * Signs a dedicated HMAC-SHA256 unsubscribe token for a specific subscriber.
+ */
+export function signUnsubscribeToken({ subscriberId, email }, secret) {
+  if (!secret || secret.length < 32) {
+    throw new Error('Unsubscribe signing secret is not configured.');
+  }
+
+  const payload = {
+    purpose: 'waitlist_unsubscribe',
+    sub: subscriberId,
+    email,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+/**
+ * Verifies a signed unsubscribe token and returns { subscriberId, email } or null.
+ */
+export function verifyUnsubscribeToken(token, secret) {
+  if (typeof token !== 'string' || !secret || secret.length < 32) {
+    return null;
+  }
+
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return null;
+
+  const encoded = token.slice(0, dotIdx);
+  const providedSig = token.slice(dotIdx + 1);
+  if (!encoded || !providedSig) return null;
+
+  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  const providedBuf = Buffer.from(providedSig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+
+  if (
+    providedBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(providedBuf, expectedBuf)
+  ) {
+    return null;
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (
+      !decoded ||
+      decoded.purpose !== 'waitlist_unsubscribe' ||
+      typeof decoded.sub !== 'string' ||
+      typeof decoded.email !== 'string'
+    ) {
+      return null;
+    }
+    return { subscriberId: decoded.sub, email: decoded.email };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies a Resend (Svix) webhook signature against raw request payload bytes.
+ */
+export function verifyResendWebhookSignature({
+  rawBody,
+  svixId,
+  svixTimestamp,
+  svixSignature,
+  webhookSecret,
+}) {
+  if (
+    !rawBody ||
+    !svixId ||
+    !svixTimestamp ||
+    !svixSignature ||
+    typeof webhookSecret !== 'string' ||
+    !webhookSecret.startsWith('whsec_')
+  ) {
+    return false;
+  }
+
+  const tsNum = Number(svixTimestamp);
+  if (!Number.isFinite(tsNum)) return false;
+
+  // Reject stale webhook timestamps (> 5 minutes skew)
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSec - tsNum) > 300) {
+    return false;
+  }
+
+  const secretBytes = Buffer.from(webhookSecret.slice('whsec_'.length), 'base64');
+  const payloadString = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody);
+  const signedContent = `${svixId}.${svixTimestamp}.${payloadString}`;
+  const expectedSignature = crypto
+    .createHmac('sha256', secretBytes)
+    .update(signedContent)
+    .digest('base64');
+
+  const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+  const signatures = svixSignature.split(' ').map((entry) => {
+    const parts = entry.split(',');
+    return parts.length === 2 ? parts[1] : entry;
+  });
+
+  return signatures.some((sig) => {
+    const sigBuf = Buffer.from(sig, 'utf8');
+    return sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
+  });
+}

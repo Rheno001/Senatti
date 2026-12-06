@@ -1,6 +1,7 @@
 import app from './app.js';
 import env from './config/env.js';
 import { testDatabaseConnection, pool } from './config/database.js';
+import { resumeInterruptedCampaigns } from './services/campaign.service.js';
 
 const PORT = env.PORT || 5000;
 
@@ -17,6 +18,14 @@ const server = app.listen(PORT, '0.0.0.0', async () => {
     const dbStatus = await testDatabaseConnection();
     if (dbStatus.connected) {
       console.log(`✓ Neon PostgreSQL connected successfully.`);
+      try {
+        const resumed = await resumeInterruptedCampaigns();
+        if (resumed > 0) {
+          console.log(`↻ Resumed ${resumed} pending email campaign(s).`);
+        }
+      } catch (err) {
+        console.warn(`! Failed to resume pending email campaigns: ${err.message}`);
+      }
     } else {
       console.warn(`! Neon PostgreSQL connection pending/failed: ${dbStatus.message}`);
     }

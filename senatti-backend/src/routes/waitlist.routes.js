@@ -1,8 +1,13 @@
 import { Router } from 'express';
-import { joinWaitlist } from '../controllers/waitlist.controller.js';
+import {
+  joinWaitlist,
+  unsubscribeFromWaitlist,
+} from '../controllers/waitlist.controller.js';
 
 const router = Router();
 
 router.post('/', joinWaitlist);
+router.get('/unsubscribe', unsubscribeFromWaitlist);
+router.post('/unsubscribe', unsubscribeFromWaitlist);
 
 export default router;

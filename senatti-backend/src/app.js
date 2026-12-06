@@ -6,6 +6,8 @@ import healthRouter from './routes/health.routes.js';
 import waitlistRouter from './routes/waitlist.routes.js';
 import adminWaitlistRouter from './routes/adminWaitlist.routes.js';
 import adminAuthRouter from './routes/adminAuth.routes.js';
+import adminCampaignsRouter from './routes/adminCampaigns.routes.js';
+import webhooksRouter from './routes/webhooks.routes.js';
 import errorHandler from './middleware/errorHandler.js';
 import notFoundHandler from './middleware/notFoundHandler.js';
 
@@ -48,8 +50,14 @@ app.use(
   })
 );
 
-// Body parsing middleware
-app.use(express.json());
+// Body parsing middleware (preserve rawBody for Resend webhook signature verification)
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
 // API Routes
@@ -57,6 +65,8 @@ app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/waitlist', waitlistRouter);
 app.use('/api/v1/admin/auth', adminAuthRouter);
 app.use('/api/v1/admin/waitlist', adminWaitlistRouter);
+app.use('/api/v1/admin/campaigns', adminCampaignsRouter);
+app.use('/api/v1/webhooks', webhooksRouter);
 
 // 404 Handler for unmatched routes
 app.use(notFoundHandler);

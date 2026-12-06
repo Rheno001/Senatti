@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { fetchWaitlistSubscribers } from '../services/adminApi';
-import wordmark from '../assets/wordmark.svg';
+import AdminHeader from '../components/AdminHeader';
 
 const PAGE_SIZE = 15;
 
@@ -24,13 +25,14 @@ function formatDate(isoString) {
 }
 
 export default function Dashboard() {
-  const { admin, logout, clearSession } = useAuth();
+  const { clearSession } = useAuth();
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
 
   const [totalSignups, setTotalSignups] = useState(0);
+  const [eligibleSignups, setEligibleSignups] = useState(0);
   const [subscribers, setSubscribers] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -68,6 +70,7 @@ export default function Dashboard() {
 
         if (!active) return;
         setTotalSignups(res.summary?.totalSignups ?? 0);
+        setEligibleSignups(res.summary?.eligibleSignups ?? 0);
         setSubscribers(res.data ?? []);
         setPagination(
           res.pagination ?? {
@@ -102,38 +105,26 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-ivory text-ink flex flex-col">
-      <header className="border-b border-rule bg-ivory">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-18 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <img src={wordmark} alt="Senatti" className="w-28 sm:w-32 h-auto" />
-            <span className="hidden sm:inline-block h-4 w-px bg-rule" aria-hidden="true" />
-            <span className="hidden sm:inline-block text-[11px] uppercase tracking-[0.18em] text-soft font-medium">
-              Admin
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <span className="hidden sm:inline text-xs text-soft">{admin?.email}</span>
-            <button
-              type="button"
-              onClick={logout}
-              className="border border-[#817368] px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-burgundy hover:text-ivory hover:border-burgundy transition-colors cursor-pointer"
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      </header>
+      <AdminHeader />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12">
-        <div className="mb-8">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-soft font-medium mb-2">
-            Collection 001 · Becoming
-          </p>
-          <h1 className="text-4xl sm:text-5xl text-ink">Waitlist overview</h1>
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-soft font-medium mb-2">
+              Collection 001 · Becoming
+            </p>
+            <h1 className="text-4xl sm:text-5xl text-ink">Waitlist overview</h1>
+          </div>
+
+          <Link
+            to="/emails"
+            className="inline-flex items-center justify-center bg-burgundy text-ivory px-5 py-2.5 text-xs uppercase tracking-[0.14em] font-medium hover:bg-[#513632] transition-colors"
+          >
+            Compose waitlist email
+          </Link>
         </div>
 
-        {/* Summary metric */}
+        {/* Summary metrics */}
         <section aria-label="Waitlist summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
           <div className="border border-rule bg-[#efeae1] p-6">
             <p className="text-[11px] uppercase tracking-[0.16em] text-soft font-medium">
@@ -141,6 +132,15 @@ export default function Dashboard() {
             </p>
             <p className="mt-3 text-4xl sm:text-5xl font-serif-house text-ink">
               {loading && subscribers.length === 0 ? '—' : totalSignups.toLocaleString()}
+            </p>
+          </div>
+
+          <div className="border border-rule bg-[#efeae1] p-6">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-soft font-medium">
+              Eligible for email campaigns
+            </p>
+            <p className="mt-3 text-4xl sm:text-5xl font-serif-house text-ink">
+              {loading && subscribers.length === 0 ? '—' : eligibleSignups.toLocaleString()}
             </p>
           </div>
         </section>
@@ -198,19 +198,21 @@ export default function Dashboard() {
                 <tr className="border-b border-rule bg-[#efeae1] text-[11px] uppercase tracking-[0.15em] text-soft">
                   <th className="py-3.5 px-5 sm:px-6 font-medium">Full name</th>
                   <th className="py-3.5 px-5 sm:px-6 font-medium">Email</th>
+                  <th className="py-3.5 px-5 sm:px-6 font-medium">Eligibility</th>
                   <th className="py-3.5 px-5 sm:px-6 font-medium text-right">Signed up</th>
+                  <th className="py-3.5 px-5 sm:px-6 font-medium text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-rule text-sm">
                 {loading ? (
                   <tr>
-                    <td colSpan={3} className="py-10 px-6 text-center text-soft">
+                    <td colSpan={5} className="py-10 px-6 text-center text-soft">
                       Loading subscribers…
                     </td>
                   </tr>
                 ) : subscribers.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="py-10 px-6 text-center text-soft">
+                    <td colSpan={5} className="py-10 px-6 text-center text-soft">
                       {debouncedSearch
                         ? `No subscribers found matching "${debouncedSearch}".`
                         : 'No waitlist signups yet.'}
@@ -223,8 +225,31 @@ export default function Dashboard() {
                         {formatFullName(sub.firstName, sub.lastName)}
                       </td>
                       <td className="py-3.5 px-5 sm:px-6 text-soft break-all">{sub.email}</td>
+                      <td className="py-3.5 px-5 sm:px-6">
+                        {sub.isEligible ? (
+                          <span className="inline-block text-[11px] uppercase tracking-[0.1em] px-2 py-0.5 bg-[#eef5ef] text-[#2d5a3a] border border-[#bfd8c5]">
+                            Eligible
+                          </span>
+                        ) : (
+                          <span className="inline-block text-[11px] uppercase tracking-[0.1em] px-2 py-0.5 bg-[#f7eeee] text-[#7a2d2d] border border-[#dfc1c1]">
+                            {sub.status === 'unsubscribed' ? 'Unsubscribed' : 'Bounced'}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-3.5 px-5 sm:px-6 text-soft text-right whitespace-nowrap">
                         {formatDate(sub.createdAt)}
+                      </td>
+                      <td className="py-3.5 px-5 sm:px-6 text-right whitespace-nowrap">
+                        {sub.isEligible ? (
+                          <Link
+                            to={`/emails?recipientId=${sub.id}`}
+                            className="text-xs underline underline-offset-4 text-burgundy hover:text-ink"
+                          >
+                            Send email
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-soft">—</span>
+                        )}
                       </td>
                     </tr>
                   ))

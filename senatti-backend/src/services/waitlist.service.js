@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm';
 import db from '../config/database.js';
 import { emailLogs, waitlistSubscribers } from '../../database/schema/index.js';
 import { normalizeEmail } from '../utils/emailValidator.js';
@@ -129,7 +129,13 @@ export async function registerSubscriber(
  * Lists waitlist subscribers with pagination, name/email search, and optional status filtering.
  * Intended strictly for authenticated admin access; exposes only required dashboard fields.
  */
-export async function listSubscribers({ page = 1, limit = 20, search, status } = {}) {
+export async function listSubscribers({
+  page = 1,
+  limit = 20,
+  search,
+  status,
+  eligibleOnly = false,
+} = {}) {
   const conditions = [];
 
   if (search) {
@@ -149,6 +155,11 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
     conditions.push(eq(waitlistSubscribers.status, status));
   }
 
+  if (eligibleOnly) {
+    conditions.push(ne(waitlistSubscribers.status, 'unsubscribed'));
+    conditions.push(isNull(waitlistSubscribers.bouncedAt));
+  }
+
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
   const offset = (page - 1) * limit;
 
@@ -156,6 +167,16 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
     const [{ totalSignups }] = await db
       .select({ totalSignups: count() })
       .from(waitlistSubscribers);
+
+    const [{ eligibleSignups }] = await db
+      .select({ eligibleSignups: count() })
+      .from(waitlistSubscribers)
+      .where(
+        and(
+          ne(waitlistSubscribers.status, 'unsubscribed'),
+          isNull(waitlistSubscribers.bouncedAt)
+        )
+      );
 
     const [{ total }] = await db
       .select({ total: count() })
@@ -165,12 +186,14 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
     const totalCount = Number(total) || 0;
     const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / limit);
 
-    const subscribers = await db
+    const rows = await db
       .select({
         id: waitlistSubscribers.id,
         firstName: waitlistSubscribers.firstName,
         lastName: waitlistSubscribers.lastName,
         email: waitlistSubscribers.email,
+        status: waitlistSubscribers.status,
+        bouncedAt: waitlistSubscribers.bouncedAt,
         createdAt: waitlistSubscribers.createdAt,
       })
       .from(waitlistSubscribers)
@@ -179,8 +202,19 @@ export async function listSubscribers({ page = 1, limit = 20, search, status } =
       .limit(limit)
       .offset(offset);
 
+    const subscribers = rows.map((row) => ({
+      id: row.id,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      email: row.email,
+      status: row.status,
+      isEligible: row.status !== 'unsubscribed' && !row.bouncedAt,
+      createdAt: row.createdAt,
+    }));
+
     return {
       totalSignups: Number(totalSignups) || 0,
+      eligibleSignups: Number(eligibleSignups) || 0,
       subscribers,
       pagination: {
         page,
