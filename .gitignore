@@ -9,3 +9,7 @@ senatti-backend/.env
 senatti-backend/node_modules/
 senatti-frontend/node_modules/
 senatti-frontend/dist/
+
+
+PROJECT_NOTES.md
+senatti-backend/postman/

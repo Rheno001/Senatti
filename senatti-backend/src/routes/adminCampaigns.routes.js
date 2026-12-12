@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import requireAdminAuth from '../middleware/requireAdminAuth.js';
+import requireTrustedAdminOrigin from '../middleware/requireTrustedAdminOrigin.js';
 import {
   createCampaign,
   getCampaignById,
@@ -11,7 +12,7 @@ import {
 
 const router = Router();
 
-router.use(requireAdminAuth);
+router.use(requireTrustedAdminOrigin, requireAdminAuth);
 
 router.post('/preview', previewCampaign);
 router.post('/test', sendTestCampaignEmail);

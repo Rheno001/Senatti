@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import requireAdminAuth from '../middleware/requireAdminAuth.js';
+import requireTrustedAdminOrigin from '../middleware/requireTrustedAdminOrigin.js';
 import {
   getAdminSession,
   loginAdmin,
@@ -8,8 +9,8 @@ import {
 
 const router = Router();
 
-router.post('/login', loginAdmin);
-router.post('/logout', logoutAdmin);
+router.post('/login', requireTrustedAdminOrigin, loginAdmin);
+router.post('/logout', requireTrustedAdminOrigin, logoutAdmin);
 router.get('/me', requireAdminAuth, getAdminSession);
 
 export default router;
