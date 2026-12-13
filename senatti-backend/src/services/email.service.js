@@ -289,3 +289,158 @@ export async function sendCampaignEmail(
     resendClient
   );
 }
+
+function formatMinorCurrency(amountMinor, currency = 'NGN') {
+  const major = (Number(amountMinor || 0) / 100).toLocaleString('en-NG', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${currency} ${major}`;
+}
+
+export function buildCustomerWelcomeContent({ firstName } = {}) {
+  const subject = 'Welcome to the House of Senatti';
+  const cleanName = typeof firstName === 'string' && firstName.trim() ? firstName.trim() : '';
+  const greetingText = cleanName ? `Hi ${cleanName},` : 'Hello,';
+  const greetingHtml = cleanName ? `Hi ${escapeHtml(cleanName)},` : 'Hello,';
+
+  const bodyHtml = `<p style="margin:0 0 18px 0;font-size:17px;color:#2e2420;">${greetingHtml}</p>
+    <p style="margin:0 0 18px 0;">Your Senatti client account is now active.</p>
+    <p style="margin:0 0 18px 0;color:#4a3f38;">You may now save delivery addresses, manage orders, and complete private acquisitions from Collection 001.</p>`;
+
+  const html = renderBrandedEmailShell({ title: subject, bodyHtml, logoMode: 'cid' });
+  const text = [
+    'SENATTI',
+    '',
+    greetingText,
+    '',
+    'Your Senatti client account is now active.',
+    'You may now save delivery addresses, manage orders, and complete private acquisitions from Collection 001.',
+    '',
+    'With warm regards,',
+    'The House of Senatti',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+export async function sendCustomerWelcomeEmail({ to, firstName }, resendClient = null) {
+  const { subject, html, text } = buildCustomerWelcomeContent({ firstName });
+  const result = await sendWithResend({ to, subject, html, text }, resendClient);
+  return { success: result.success, providerId: result.providerId, error: result.error };
+}
+
+export function buildCustomerPasswordResetContent({ firstName, resetUrl } = {}) {
+  const subject = 'Reset your Senatti password';
+  const cleanName = typeof firstName === 'string' && firstName.trim() ? firstName.trim() : '';
+  const greetingText = cleanName ? `Hi ${cleanName},` : 'Hello,';
+  const greetingHtml = cleanName ? `Hi ${escapeHtml(cleanName)},` : 'Hello,';
+  const safeUrl = escapeHtml(resetUrl || '');
+
+  const bodyHtml = `<p style="margin:0 0 18px 0;font-size:17px;color:#2e2420;">${greetingHtml}</p>
+    <p style="margin:0 0 18px 0;">We received a request to reset your Senatti account password. This link expires in 1 hour.</p>
+    <p style="margin:24px 0;">
+      <a href="${safeUrl}" style="display:inline-block;padding:12px 24px;background-color:#3b2321;color:#f4f1eb;text-decoration:none;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;">Reset Password</a>
+    </p>
+    <p style="margin:0 0 18px 0;color:#63584f;font-size:14px;">If you did not request this change, you can safely ignore this message.</p>`;
+
+  const html = renderBrandedEmailShell({ title: subject, bodyHtml, logoMode: 'cid' });
+  const text = [
+    'SENATTI',
+    '',
+    greetingText,
+    '',
+    'We received a request to reset your Senatti account password. This link expires in 1 hour.',
+    `Reset link: ${resetUrl || ''}`,
+    '',
+    'If you did not request this change, you can safely ignore this message.',
+    '',
+    'With warm regards,',
+    'The House of Senatti',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+export async function sendCustomerPasswordResetEmail({ to, firstName, resetToken }, resendClient = null) {
+  const baseUrl = (env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  const { subject, html, text } = buildCustomerPasswordResetContent({ firstName, resetUrl });
+  const result = await sendWithResend({ to, subject, html, text }, resendClient);
+  return { success: result.success, providerId: result.providerId, error: result.error };
+}
+
+export function buildOrderTransactionalContent({ type, firstName, order, items = [] }) {
+  const cleanName = typeof firstName === 'string' && firstName.trim() ? firstName.trim() : '';
+  const greetingText = cleanName ? `Hi ${cleanName},` : 'Hello,';
+  const greetingHtml = cleanName ? `Hi ${escapeHtml(cleanName)},` : 'Hello,';
+  const orderNumber = order?.orderNumber || '';
+  const currency = order?.currency || 'NGN';
+  const totalStr = formatMinorCurrency(order?.totalMinor, currency);
+
+  const headings = {
+    confirmation: {
+      subject: `Order Confirmed — ${orderNumber}`,
+      lead: `Thank you for your order <strong>${escapeHtml(orderNumber)}</strong>. We have recorded your pieces and will notify you as your order progresses.`,
+    },
+    receipt: {
+      subject: `Payment Receipt — ${orderNumber}`,
+      lead: `Payment of <strong>${escapeHtml(totalStr)}</strong> for order <strong>${escapeHtml(orderNumber)}</strong> has been confirmed.`,
+    },
+    processing: {
+      subject: `Order in Preparation — ${orderNumber}`,
+      lead: `Your order <strong>${escapeHtml(orderNumber)}</strong> is now in preparation with the House.`,
+    },
+    shipped: {
+      subject: `Order Shipped — ${orderNumber}`,
+      lead: `Your order <strong>${escapeHtml(orderNumber)}</strong> has been dispatched for delivery.`,
+    },
+    delivered: {
+      subject: `Order Delivered — ${orderNumber}`,
+      lead: `Your order <strong>${escapeHtml(orderNumber)}</strong> has been marked as delivered.`,
+    },
+    refunded: {
+      subject: `Order Refunded — ${orderNumber}`,
+      lead: `A refund for order <strong>${escapeHtml(orderNumber)}</strong> has been processed.`,
+    },
+  };
+
+  const meta = headings[type] || headings.confirmation;
+  const itemsHtml = items.length
+    ? `<ul style="margin:18px 0;padding-left:18px;color:#4a3f38;">${items
+        .map(
+          (i) =>
+            `<li>${escapeHtml(i.productNameSnapshot)} (${escapeHtml(i.sizeSnapshot)}) &times; ${i.quantity} &mdash; ${escapeHtml(formatMinorCurrency(i.lineTotalMinor, currency))}</li>`
+        )
+        .join('')}</ul>`
+    : '';
+
+  const summaryHtml = `<p style="margin:18px 0 0 0;color:#2e2420;"><strong>Total:</strong> ${escapeHtml(totalStr)}</p>`;
+  const bodyHtml = `<p style="margin:0 0 18px 0;font-size:17px;color:#2e2420;">${greetingHtml}</p>
+    <p style="margin:0 0 18px 0;">${meta.lead}</p>
+    ${itemsHtml}
+    ${summaryHtml}`;
+
+  const html = renderBrandedEmailShell({ title: meta.subject, bodyHtml, logoMode: 'cid' });
+  const text = [
+    'SENATTI',
+    '',
+    greetingText,
+    '',
+    meta.subject,
+    `Order: ${orderNumber}`,
+    `Total: ${totalStr}`,
+    ...items.map((i) => `- ${i.productNameSnapshot} (${i.sizeSnapshot}) x ${i.quantity}: ${formatMinorCurrency(i.lineTotalMinor, currency)}`),
+    '',
+    'With warm regards,',
+    'The House of Senatti',
+  ].join('\n');
+
+  return { subject: meta.subject, html, text };
+}
+
+export async function sendOrderTransactionalEmail({ type, to, firstName, order, items = [] }, resendClient = null) {
+  const { subject, html, text } = buildOrderTransactionalContent({ type, firstName, order, items });
+  const result = await sendWithResend({ to, subject, html, text }, resendClient);
+  return { success: result.success, providerId: result.providerId, error: result.error };
+}

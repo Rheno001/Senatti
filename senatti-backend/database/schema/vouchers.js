@@ -80,9 +80,9 @@ export const voucherLedgerEntries = pgTable(
     externalReference: text('external_reference'),
     idempotencyKey: text('idempotency_key').notNull(),
     note: text('note'),
-    createdByAdminId: uuid('created_by_admin_id')
-      .notNull()
-      .references(() => adminUsers.id),
+    createdByAdminId: uuid('created_by_admin_id').references(() => adminUsers.id),
+    customerId: uuid('customer_id'),
+    orderId: uuid('order_id'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -94,6 +94,7 @@ export const voucherLedgerEntries = pgTable(
         OR (${table.entryType} = 'redemption' AND ${table.amountMinor} < 0)
         OR (${table.entryType} = 'revocation' AND ${table.amountMinor} = 0)`
     ),
+    check('voucher_ledger_entries_actor_present', sql`${table.createdByAdminId} IS NOT NULL OR ${table.customerId} IS NOT NULL`),
     uniqueIndex('voucher_ledger_entries_voucher_idempotency_idx').on(
       table.voucherId,
       table.idempotencyKey

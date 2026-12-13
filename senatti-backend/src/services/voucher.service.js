@@ -329,3 +329,114 @@ export async function revokeVoucher({ voucherId, adminId, reason }) {
     return publicVoucher(updated);
   });
 }
+
+function assertVoucherEligibleForOrder(voucher, { currency, customerEmail, now = new Date() }) {
+  if (!voucher) {
+    throw voucherError('Voucher not found.', 404);
+  }
+  if (voucher.status === 'active' && voucher.expiresAt && voucher.expiresAt <= now) {
+    throw voucherError('Voucher has expired.', 409);
+  }
+  if (voucher.status !== 'active') {
+    throw voucherError(`Voucher is ${voucher.status}.`, 409);
+  }
+  if (voucher.currency !== currency) {
+    throw voucherError(`Voucher currency (${voucher.currency}) does not match order currency (${currency}).`, 409);
+  }
+  if (
+    voucher.recipientEmail &&
+    customerEmail &&
+    voucher.recipientEmail.trim().toLowerCase() !== customerEmail.trim().toLowerCase()
+  ) {
+    throw voucherError('This voucher is assigned to a different email address.', 403);
+  }
+  if (voucher.remainingAmountMinor <= 0) {
+    throw voucherError('Voucher has no remaining balance.', 409);
+  }
+}
+
+export async function previewVoucherForOrder({
+  code,
+  currency = 'NGN',
+  orderAmountMinor,
+  customerEmail = null,
+}) {
+  const normalizedCode = normalizeVoucherCode(code);
+  if (!normalizedCode) throw voucherError('Invalid voucher code.', 400);
+
+  await expireDueVouchers();
+  const codeHash = hashVoucherCode(normalizedCode);
+  const rows = await db
+    .select()
+    .from(vouchers)
+    .where(eq(vouchers.codeHash, codeHash))
+    .limit(1);
+
+  const voucher = rows[0];
+  assertVoucherEligibleForOrder(voucher, { currency, customerEmail });
+
+  const discountMinor = Math.min(voucher.remainingAmountMinor, Math.max(0, orderAmountMinor));
+  return {
+    voucher: publicVoucher(voucher),
+    discountMinor,
+  };
+}
+
+export async function redeemVoucherForOrderInTx(
+  tx,
+  { code, currency = 'NGN', orderAmountMinor, customerId, customerEmail = null, orderId, orderNumber }
+) {
+  const normalizedCode = normalizeVoucherCode(code);
+  if (!normalizedCode) throw voucherError('Invalid voucher code.', 400);
+  const codeHash = hashVoucherCode(normalizedCode);
+
+  const rows = await tx
+    .select()
+    .from(vouchers)
+    .where(eq(vouchers.codeHash, codeHash))
+    .for('update');
+  const voucher = rows[0];
+  const now = new Date();
+
+  if (voucher && voucher.status === 'active' && voucher.expiresAt && voucher.expiresAt <= now) {
+    await tx.update(vouchers).set({ status: 'expired' }).where(eq(vouchers.id, voucher.id));
+  }
+
+  assertVoucherEligibleForOrder(voucher, { currency, customerEmail, now });
+
+  const discountMinor = Math.min(voucher.remainingAmountMinor, Math.max(0, orderAmountMinor));
+  if (discountMinor <= 0) {
+    throw voucherError('Voucher cannot be applied to a zero-amount order.', 409);
+  }
+
+  const nextBalance = voucher.remainingAmountMinor - discountMinor;
+  const [updated] = await tx
+    .update(vouchers)
+    .set({
+      remainingAmountMinor: nextBalance,
+      status: nextBalance === 0 ? 'redeemed' : 'active',
+      redeemedAt: nextBalance === 0 ? now : null,
+    })
+    .where(eq(vouchers.id, voucher.id))
+    .returning();
+
+  const [ledgerEntry] = await tx
+    .insert(voucherLedgerEntries)
+    .values({
+      voucherId: voucher.id,
+      entryType: 'redemption',
+      amountMinor: -discountMinor,
+      externalReference: orderNumber,
+      idempotencyKey: `order:${orderId}`,
+      note: `Applied to order ${orderNumber}`,
+      customerId,
+      orderId,
+    })
+    .returning();
+
+  return {
+    voucher: publicVoucher(updated),
+    discountMinor,
+    ledgerEntry,
+  };
+}

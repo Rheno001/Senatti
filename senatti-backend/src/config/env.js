@@ -18,6 +18,9 @@ const envSchema = z.object({
   BACKEND_URL: z.string().optional().default(''),
   UNSUBSCRIBE_SECRET: z.string().optional().default(''),
   VOUCHER_CODE_SECRET: z.string().optional().default(''),
+  CUSTOMER_AUTH_SECRET: z.string().optional().default(''),
+  PAYSTACK_SECRET_KEY: z.string().optional().default(''),
+  PAYSTACK_CALLBACK_URL: z.string().url().optional().or(z.literal('')).default(''),
   RESEND_WEBHOOK_SECRET: z.string().optional().default(''),
   RESEND_RATE_LIMIT_MS: z
     .string()

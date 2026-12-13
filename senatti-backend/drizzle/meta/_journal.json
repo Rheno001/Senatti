@@ -36,6 +36,27 @@
       "when": 1797109712610,
       "tag": "0004_add_vouchers",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797189796083,
+      "tag": "0005_ecommerce_paystack",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797191881954,
+      "tag": "0006_voucher_customer_redemptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797191973756,
+      "tag": "0007_restore_voucher_issuer_constraint",
+      "breakpoints": true
     }
   ]
 }

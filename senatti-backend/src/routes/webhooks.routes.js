@@ -1,8 +1,9 @@
 import { Router } from 'express';
-import { receiveResendWebhook } from '../controllers/webhooks.controller.js';
+import { receivePaystackWebhook, receiveResendWebhook } from '../controllers/webhooks.controller.js';
 
 const router = Router();
 
 router.post('/resend', receiveResendWebhook);
+router.post('/paystack', receivePaystackWebhook);
 
 export default router;

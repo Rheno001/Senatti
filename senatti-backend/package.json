@@ -9,6 +9,8 @@
     "start": "node src/server.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "admin:create": "node scripts/create-admin.mjs"
   },
   "dependencies": {
@@ -23,6 +25,8 @@
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11",
-    "nodemon": "^3.1.11"
+    "nodemon": "^3.1.11",
+    "supertest": "^7.3.2",
+    "vitest": "^3.2.7"
   }
 }

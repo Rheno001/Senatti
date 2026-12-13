@@ -10,6 +10,13 @@ import adminAuthRouter from './routes/adminAuth.routes.js';
 import adminCampaignsRouter from './routes/adminCampaigns.routes.js';
 import adminVouchersRouter from './routes/adminVouchers.routes.js';
 import webhooksRouter from './routes/webhooks.routes.js';
+import customerAuthRouter from './routes/customerAuth.routes.js';
+import customersRouter from './routes/customers.routes.js';
+import productsRouter from './routes/products.routes.js';
+import adminProductsRouter from './routes/adminProducts.routes.js';
+import cartRouter from './routes/cart.routes.js';
+import ordersRouter from './routes/orders.routes.js';
+import adminOrdersRouter from './routes/adminOrders.routes.js';
 import errorHandler from './middleware/errorHandler.js';
 import notFoundHandler from './middleware/notFoundHandler.js';
 
@@ -51,6 +58,13 @@ app.use(express.urlencoded({ extended: true, limit: '32kb' }));
 // API Routes
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/waitlist', waitlistRouter);
+app.use('/api/v1/auth', customerAuthRouter);
+app.use('/api/v1/customers', customersRouter);
+app.use('/api/v1/products', productsRouter);
+app.use('/api/v1/admin/products', adminProductsRouter);
+app.use('/api/v1/cart', cartRouter);
+app.use('/api/v1', ordersRouter);
+app.use('/api/v1/admin/orders', adminOrdersRouter);
 app.use('/api/v1/admin/auth', adminAuthRouter);
 app.use('/api/v1/admin/waitlist', adminWaitlistRouter);
 app.use('/api/v1/admin/campaigns', adminCampaignsRouter);

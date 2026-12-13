@@ -5,6 +5,7 @@ import app from './app.js';
 import env from './config/env.js';
 import db, { testDatabaseConnection, pool } from './config/database.js';
 import { resumeInterruptedCampaigns } from './services/campaign.service.js';
+import { cleanupExpiredCarts } from './controllers/cart.controller.js';
 
 const PORT = env.PORT || 5000;
 const migrationsFolder = path.resolve(
@@ -35,6 +36,15 @@ async function initializeDatabase() {
   console.log('↻ Applying pending database migrations...');
   await migrate(db, { migrationsFolder });
   console.log('✓ Database migrations are current.');
+
+  try {
+    const expired = await cleanupExpiredCarts();
+    if (expired > 0) {
+      console.log(`↻ Marked ${expired} expired guest cart(s) as abandoned.`);
+    }
+  } catch (err) {
+    console.warn(`! Failed to clean up expired carts: ${err.message}`);
+  }
 
   try {
     const resumed = await resumeInterruptedCampaigns();

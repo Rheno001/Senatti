@@ -1,0 +1,1 @@
+ALTER TABLE "vouchers" ALTER COLUMN "created_by_admin_id" SET NOT NULL;

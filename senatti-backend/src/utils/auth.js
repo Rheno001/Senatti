@@ -5,6 +5,7 @@ const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
 const DUMMY_SALT = '00112233445566778899aabbccddeeff';
 export const ADMIN_SESSION_COOKIE = 'senatti_admin_session';
 export const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
+export const CUSTOMER_SESSION_COOKIE = 'senatti_customer_session';
 
 /**
  * Hashes a plaintext password using scrypt with a unique random 16-byte salt.
@@ -106,6 +107,9 @@ export function verifyAdminToken(token, secret) {
     return null;
   }
 }
+
+export const signCustomerToken = (payload, secret) => signAdminToken(payload, secret, 7 * 24 * 60 * 60);
+export const verifyCustomerToken = (token, secret) => verifyAdminToken(token, secret);
 
 /**
  * Parses an HTTP Cookie header into a key/value map.

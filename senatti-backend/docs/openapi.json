@@ -2,652 +2,241 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Senatti API",
-    "description": "REST API for the Senatti ecommerce backend, built with Node.js, Express.js, Neon PostgreSQL, and Drizzle ORM. All endpoints are served under the `/api/v1` base path. Public endpoints require no authentication, while admin endpoints require authentication and admin authorization (currently gated with HTTP 503 until authentication is implemented).",
-    "version": "1.0.0"
+    "description": "REST API for the Senatti e-commerce, waitlist, campaign, voucher, and Paystack payment backend under `/api/v1`.",
+    "version": "2.0.0"
   },
   "servers": [
-    {
-      "url": "http://localhost:5000",
-      "description": "Local development server"
-    },
-    {
-      "url": "https://api.your-senatti-domain.com",
-      "description": "Production server (placeholder - replace with deployed backend URL)"
-    }
+    { "url": "http://localhost:5000", "description": "Local development server" },
+    { "url": "https://senatti.onrender.com", "description": "Production server" }
   ],
-  "tags": [
-    {
-      "name": "Health",
-      "description": "Public service health and status endpoints."
-    },
-    {
-      "name": "Waitlist",
-      "description": "Public waitlist registration endpoints."
-    },
-    {
-      "name": "Admin Waitlist",
-      "description": "Protected administrative endpoints for managing waitlist subscribers. Currently returns 503 Service Unavailable until authentication and admin authorization are implemented."
+  "components": {
+    "securitySchemes": {
+      "customerCookie": { "type": "apiKey", "in": "cookie", "name": "senatti_customer_session" },
+      "customerBearer": { "type": "http", "scheme": "bearer" },
+      "adminCookie": { "type": "apiKey", "in": "cookie", "name": "senatti_admin_session" },
+      "adminBearer": { "type": "http", "scheme": "bearer" }
     }
-  ],
+  },
   "paths": {
     "/api/v1/health": {
-      "get": {
-        "tags": ["Health"],
-        "summary": "API health check",
-        "description": "Public endpoint that verifies the Senatti Express API is running and returns current server metadata including timestamp, active environment, and process uptime in seconds.",
-        "operationId": "getHealth",
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "API is healthy and running.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
-                },
-                "example": {
-                  "status": "ok",
-                  "message": "Senatti API is running",
-                  "timestamp": "2026-11-30T14:52:00.000Z",
-                  "environment": "development",
-                  "uptime": 42.185
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected internal server error.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerErrorResponse"
-                },
-                "example": {
-                  "status": "error",
-                  "statusCode": 500,
-                  "message": "Internal Server Error"
-                }
-              }
-            }
-          }
-        }
-      }
+      "get": { "tags": ["Health"], "summary": "API health check", "responses": { "200": { "description": "OK" } } }
     },
     "/api/v1/waitlist": {
       "post": {
         "tags": ["Waitlist"],
-        "summary": "Register for the waitlist",
-        "description": "Public endpoint to register an email address on the Senatti waitlist. Email addresses are trimmed, converted to lowercase, and validated. Duplicate registrations are prevented without altering an existing subscriber's marketing consent. Consent timestamp (`consentAt`) is recorded only when `marketingConsent` is `true`.",
-        "operationId": "joinWaitlist",
-        "security": [],
+        "summary": "Join waitlist",
         "requestBody": {
           "required": true,
-          "description": "Waitlist subscriber registration payload.",
           "content": {
             "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaitlistRegistrationRequest"
-              },
-              "examples": {
-                "withConsent": {
-                  "summary": "Registration with marketing consent",
-                  "value": {
-                    "firstName": "Amara",
-                    "lastName": "Okafor",
-                    "email": "customer@example.com",
-                    "source": "website",
-                    "marketingConsent": true
-                  }
-                },
-                "minimal": {
-                  "summary": "Minimal registration (uses defaults)",
-                  "value": {
-                    "firstName": "Amara",
-                    "lastName": "Okafor",
-                    "email": "customer@example.com"
-                  }
-                }
-              }
+              "example": { "firstName": "Amara", "lastName": "Okafor", "email": "customer@example.com", "source": "website", "marketingConsent": true }
             }
           }
         },
-        "responses": {
-          "201": {
-            "description": "Subscriber successfully registered on the waitlist.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitlistRegistrationSuccessResponse"
-                },
-                "example": {
-                  "status": "success",
-                  "emailSent": true,
-                  "message": "Successfully joined the waitlist. A confirmation email has been sent.",
-                  "data": {
-                    "id": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3",
-                    "firstName": "Amara",
-                    "lastName": "Okafor",
-                    "email": "customer@example.com",
-                    "status": "pending",
-                    "source": "website",
-                    "marketingConsent": true,
-                    "consentAt": "2026-11-30T14:24:46.936Z",
-                    "createdAt": "2026-11-30T14:24:47.594Z"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed for one or more request body fields.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                },
-                "example": {
-                  "status": "error",
-                  "message": "Invalid waitlist registration data.",
-                  "errors": [
-                    {
-                      "field": "email",
-                      "message": "Please provide a valid email address"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The email address is already registered on the waitlist.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitlistConflictResponse"
-                },
-                "example": {
-                  "status": "conflict",
-                  "alreadyRegistered": true,
-                  "message": "This email is already registered on the waitlist."
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected internal server error.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerErrorResponse"
-                },
-                "example": {
-                  "status": "error",
-                  "statusCode": 500,
-                  "message": "Unable to process waitlist registration at this time."
-                }
-              }
-            }
-          }
-        }
+        "responses": { "201": { "description": "Registered" }, "400": { "description": "Validation error" }, "409": { "description": "Already registered" } }
       }
+    },
+    "/api/v1/waitlist/unsubscribe": {
+      "get": { "tags": ["Waitlist"], "summary": "One-click unsubscribe (HTML)", "parameters": [{ "name": "token", "in": "query", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Unsubscribed HTML" } } },
+      "post": { "tags": ["Waitlist"], "summary": "Unsubscribe (JSON)", "parameters": [{ "name": "token", "in": "query", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Unsubscribed JSON" } } }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": ["Customer Auth"],
+        "summary": "Register customer account",
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "firstName": "Ada", "lastName": "Obi", "email": "ada@example.com", "password": "SafePassword123!", "phone": "+2348000000000" } } } },
+        "responses": { "201": { "description": "Created" }, "400": { "description": "Validation error" }, "409": { "description": "Email exists" } }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": ["Customer Auth"],
+        "summary": "Customer login (rate-limited)",
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "email": "ada@example.com", "password": "SafePassword123!" } } } },
+        "responses": { "200": { "description": "Authenticated" }, "401": { "description": "Invalid credentials" }, "429": { "description": "Rate limited" } }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": { "tags": ["Customer Auth"], "summary": "Customer logout", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "responses": { "200": { "description": "Signed out" } } }
+    },
+    "/api/v1/auth/me": {
+      "get": { "tags": ["Customer Auth"], "summary": "Current customer profile", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "responses": { "200": { "description": "Customer profile" } } }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "tags": ["Customer Auth"],
+        "summary": "Request password reset email (rate-limited)",
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "email": "ada@example.com" } } } },
+        "responses": { "200": { "description": "Reset instructions sent if account exists" }, "429": { "description": "Rate limited" } }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "tags": ["Customer Auth"],
+        "summary": "Complete password reset (rate-limited)",
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "token": "reset-token", "password": "NewSafePassword123!" } } } },
+        "responses": { "200": { "description": "Password reset" }, "400": { "description": "Invalid/expired token" }, "429": { "description": "Rate limited" } }
+      }
+    },
+    "/api/v1/customers/me": {
+      "patch": {
+        "tags": ["Customer Profile"],
+        "summary": "Update customer profile",
+        "security": [{ "customerCookie": [] }, { "customerBearer": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "firstName": "Ada", "lastName": "Obi", "phone": "+2348000000001" } } } },
+        "responses": { "200": { "description": "Updated" } }
+      }
+    },
+    "/api/v1/customers/me/addresses": {
+      "get": { "tags": ["Customer Profile"], "summary": "List customer addresses", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "responses": { "200": { "description": "Address list" } } },
+      "post": {
+        "tags": ["Customer Profile"],
+        "summary": "Add shipping address",
+        "security": [{ "customerCookie": [] }, { "customerBearer": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "label": "Home", "recipientName": "Ada Obi", "phone": "+2348000000000", "line1": "10 Maitama Ave", "city": "Abuja", "state": "FCT Abuja", "country": "NG", "isDefault": true } } } },
+        "responses": { "201": { "description": "Address created" } }
+      }
+    },
+    "/api/v1/customers/me/addresses/{id}": {
+      "patch": { "tags": ["Customer Profile"], "summary": "Update shipping address", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" } } },
+      "delete": { "tags": ["Customer Profile"], "summary": "Delete shipping address", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "204": { "description": "Deleted" } } }
+    },
+    "/api/v1/products": {
+      "get": { "tags": ["Products"], "summary": "List active products and variants", "responses": { "200": { "description": "Product catalog" } } }
+    },
+    "/api/v1/products/{slug}": {
+      "get": { "tags": ["Products"], "summary": "Get product by slug", "parameters": [{ "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Product detail" }, "404": { "description": "Not found" } } }
+    },
+    "/api/v1/cart": {
+      "get": { "tags": ["Cart"], "summary": "Get active cart (guest or customer)", "responses": { "200": { "description": "Active cart" } } },
+      "delete": { "tags": ["Cart"], "summary": "Clear cart", "responses": { "204": { "description": "Cleared" } } }
+    },
+    "/api/v1/cart/items": {
+      "post": {
+        "tags": ["Cart"],
+        "summary": "Add item to cart",
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "variantId": "00000000-0000-0000-0000-000000000000", "quantity": 1 } } } },
+        "responses": { "201": { "description": "Added" }, "409": { "description": "Insufficient availability" } }
+      }
+    },
+    "/api/v1/cart/items/{itemId}": {
+      "patch": { "tags": ["Cart"], "summary": "Update cart item quantity", "parameters": [{ "name": "itemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" } } },
+      "delete": { "tags": ["Cart"], "summary": "Remove cart item", "parameters": [{ "name": "itemId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "204": { "description": "Removed" } } }
+    },
+    "/api/v1/cart/merge": {
+      "post": {
+        "tags": ["Cart"],
+        "summary": "Merge guest cart into authenticated customer cart",
+        "security": [{ "customerCookie": [] }, { "customerBearer": [] }],
+        "parameters": [{ "name": "x-cart-token", "in": "header", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Merged cart" } }
+      }
+    },
+    "/api/v1/checkout/quote": {
+      "post": {
+        "tags": ["Checkout & Orders"],
+        "summary": "Preview checkout totals (subtotal, shipping, voucher discount, total)",
+        "security": [{ "customerCookie": [] }, { "customerBearer": [] }],
+        "requestBody": { "required": false, "content": { "application/json": { "example": { "addressId": "00000000-0000-0000-0000-000000000000", "voucherCode": "SNTT-XXXX-XXXX-XXXX-XXXX" } } } },
+        "responses": { "200": { "description": "Quote calculated" } }
+      }
+    },
+    "/api/v1/checkout": {
+      "post": {
+        "tags": ["Checkout & Orders"],
+        "summary": "Create order, optionally redeem voucher, and initialize Paystack if totalMinor > 0",
+        "security": [{ "customerCookie": [] }, { "customerBearer": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "example": { "idempotencyKey": "checkout-unique-key-1", "addressId": "00000000-0000-0000-0000-000000000000", "voucherCode": "SNTT-XXXX-XXXX-XXXX-XXXX" } } } },
+        "responses": { "201": { "description": "Order created" }, "200": { "description": "Idempotent replay" }, "409": { "description": "Stock or voucher conflict" } }
+      }
+    },
+    "/api/v1/orders": {
+      "get": { "tags": ["Checkout & Orders"], "summary": "List customer orders", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "responses": { "200": { "description": "Order list" } } }
+    },
+    "/api/v1/orders/{id}": {
+      "get": { "tags": ["Checkout & Orders"], "summary": "Get customer order detail", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Order detail" } } }
+    },
+    "/api/v1/orders/{id}/verify-payment": {
+      "post": { "tags": ["Checkout & Orders"], "summary": "Verify Paystack payment for order", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Verification status" } } }
+    },
+    "/api/v1/orders/{id}/cancel": {
+      "post": { "tags": ["Checkout & Orders"], "summary": "Cancel unpaid order and release stock", "security": [{ "customerCookie": [] }, { "customerBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Cancelled" } } }
+    },
+    "/api/v1/admin/auth/login": {
+      "post": { "tags": ["Admin Auth"], "summary": "Admin login", "responses": { "200": { "description": "Authenticated" } } }
+    },
+    "/api/v1/admin/auth/logout": {
+      "post": { "tags": ["Admin Auth"], "summary": "Admin logout", "responses": { "200": { "description": "Signed out" } } }
+    },
+    "/api/v1/admin/auth/me": {
+      "get": { "tags": ["Admin Auth"], "summary": "Current admin session", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Admin user" } } }
     },
     "/api/v1/admin/waitlist": {
-      "get": {
-        "tags": ["Admin Waitlist"],
-        "summary": "List waitlist subscribers (Admin)",
-        "description": "Protected administrative endpoint to list waitlist subscribers with pagination, email substring search, and status filtering. Requires authentication and admin authorization. **Current status:** Authentication has not been implemented yet, so the `requireAdminAuth` middleware currently rejects all requests with `503 Service Unavailable` to avoid exposing subscriber data.",
-        "operationId": "getWaitlistSubscribers",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "description": "1-based page number for pagination.",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            },
-            "example": 1
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "description": "Maximum number of records to return per page (1 to 100).",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "example": 20
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "description": "Optional case-insensitive email substring filter (trimmed, max 254 characters).",
-            "schema": {
-              "type": "string",
-              "maxLength": 254
-            },
-            "example": "example.com"
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "description": "Optional subscriber status filter.",
-            "schema": {
-              "$ref": "#/components/schemas/SubscriberStatus"
-            },
-            "example": "pending"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paginated list of waitlist subscribers (returned once admin authentication is enabled).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdminWaitlistListResponse"
-                },
-                "example": {
-                  "status": "success",
-                  "data": [
-                    {
-                      "id": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3",
-                      "firstName": "Amara",
-                      "lastName": "Okafor",
-                      "email": "customer@example.com",
-                      "status": "pending",
-                      "source": "website",
-                      "marketingConsent": true,
-                      "consentAt": "2026-11-30T14:24:46.936Z",
-                      "createdAt": "2026-11-30T14:24:47.594Z",
-                      "updatedAt": "2026-11-30T14:24:47.594Z"
-                    }
-                  ],
-                  "pagination": {
-                    "page": 1,
-                    "limit": 20,
-                    "total": 1,
-                    "totalPages": 1,
-                    "hasNextPage": false,
-                    "hasPreviousPage": false
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid query parameter(s).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                },
-                "example": {
-                  "status": "error",
-                  "message": "Invalid query parameters.",
-                  "errors": [
-                    {
-                      "field": "limit",
-                      "message": "Too big: expected number to be <=100"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected internal server error.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerErrorResponse"
-                },
-                "example": {
-                  "status": "error",
-                  "statusCode": 500,
-                  "message": "Unable to retrieve waitlist subscribers at this time."
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Endpoint is currently unavailable because authentication and admin authorization are not yet implemented.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerErrorResponse"
-                },
-                "example": {
-                  "status": "error",
-                  "statusCode": 503,
-                  "message": "This admin endpoint is currently unavailable until authentication and admin authorization are implemented."
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  },
-  "components": {
-    "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "description": "Admin authentication token (planned). Currently enforced via `requireAdminAuth` middleware returning 503 until authentication and admin RBAC are implemented."
-      }
+      "get": { "tags": ["Admin Waitlist"], "summary": "List waitlist subscribers", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Paginated subscribers" } } }
     },
-    "schemas": {
-      "SubscriberStatus": {
-        "type": "string",
-        "enum": ["pending", "confirmed", "unsubscribed"],
-        "description": "Waitlist subscription status."
-      },
-      "HealthResponse": {
-        "type": "object",
-        "required": ["status", "message", "timestamp", "environment", "uptime"],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "ok"
-          },
-          "message": {
-            "type": "string",
-            "example": "Senatti API is running"
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-11-30T14:52:00.000Z"
-          },
-          "environment": {
-            "type": "string",
-            "enum": ["development", "production", "test"],
-            "example": "development"
-          },
-          "uptime": {
-            "type": "number",
-            "description": "Node.js process uptime in seconds.",
-            "example": 42.185
-          }
-        }
-      },
-      "WaitlistRegistrationRequest": {
-        "type": "object",
-        "required": ["firstName", "lastName", "email"],
-        "properties": {
-          "firstName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80,
-            "description": "Subscriber first name (trimmed).",
-            "example": "Amara"
-          },
-          "lastName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80,
-            "description": "Subscriber last name (trimmed).",
-            "example": "Okafor"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 254,
-            "description": "Subscriber email address. Whitespace is trimmed and characters are converted to lowercase before validation and storage.",
-            "example": "customer@example.com"
-          },
-          "source": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100,
-            "default": "website",
-            "description": "Optional identifier indicating where the subscriber signed up.",
-            "example": "website"
-          },
-          "marketingConsent": {
-            "type": "boolean",
-            "default": false,
-            "description": "Whether the subscriber explicitly opted in to marketing communications.",
-            "example": false
-          }
-        }
-      },
-      "WaitlistSubscriber": {
-        "type": "object",
-        "required": [
-          "id",
-          "email",
-          "status",
-          "source",
-          "marketingConsent",
-          "consentAt",
-          "createdAt"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "0568f745-ea8d-4e4d-a5b6-daa2773bf1f3"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true,
-            "example": "Amara"
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true,
-            "example": "Okafor"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "example": "customer@example.com"
-          },
-          "status": {
-            "$ref": "#/components/schemas/SubscriberStatus"
-          },
-          "source": {
-            "type": "string",
-            "nullable": true,
-            "example": "website"
-          },
-          "marketingConsent": {
-            "type": "boolean",
-            "example": true
-          },
-          "consentAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true,
-            "example": "2026-11-30T14:24:46.936Z"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "example": "2026-11-30T14:24:47.594Z"
-          }
-        }
-      },
-      "AdminWaitlistSubscriber": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/WaitlistSubscriber"
-          },
-          {
-            "type": "object",
-            "required": ["updatedAt"],
-            "properties": {
-              "updatedAt": {
-                "type": "string",
-                "format": "date-time",
-                "example": "2026-11-30T14:24:47.594Z"
-              }
-            }
-          }
-        ]
-      },
-      "WaitlistRegistrationSuccessResponse": {
-        "type": "object",
-        "required": ["status", "message", "data"],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "success"
-          },
-          "message": {
-            "type": "string",
-            "example": "Successfully joined the waitlist."
-          },
-          "data": {
-            "$ref": "#/components/schemas/WaitlistSubscriber"
-          }
-        }
-      },
-      "WaitlistConflictResponse": {
-        "type": "object",
-        "required": ["status", "alreadyRegistered", "message"],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "conflict"
-          },
-          "alreadyRegistered": {
-            "type": "boolean",
-            "example": true
-          },
-          "message": {
-            "type": "string",
-            "example": "This email is already registered on the waitlist."
-          }
-        }
-      },
-      "PaginationMetadata": {
-        "type": "object",
-        "required": [
-          "page",
-          "limit",
-          "total",
-          "totalPages",
-          "hasNextPage",
-          "hasPreviousPage"
-        ],
-        "properties": {
-          "page": {
-            "type": "integer",
-            "minimum": 1,
-            "example": 1
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100,
-            "example": 20
-          },
-          "total": {
-            "type": "integer",
-            "minimum": 0,
-            "example": 1
-          },
-          "totalPages": {
-            "type": "integer",
-            "minimum": 0,
-            "example": 1
-          },
-          "hasNextPage": {
-            "type": "boolean",
-            "example": false
-          },
-          "hasPreviousPage": {
-            "type": "boolean",
-            "example": false
-          }
-        }
-      },
-      "AdminWaitlistListResponse": {
-        "type": "object",
-        "required": ["status", "data", "pagination"],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "success"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdminWaitlistSubscriber"
-            }
-          },
-          "pagination": {
-            "$ref": "#/components/schemas/PaginationMetadata"
-          }
-        }
-      },
-      "ValidationIssue": {
-        "type": "object",
-        "required": ["field", "message"],
-        "properties": {
-          "field": {
-            "type": "string",
-            "example": "email"
-          },
-          "message": {
-            "type": "string",
-            "example": "Please provide a valid email address"
-          }
-        }
-      },
-      "ValidationErrorResponse": {
-        "type": "object",
-        "required": ["status", "message", "errors"],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "error"
-          },
-          "message": {
-            "type": "string",
-            "example": "Invalid waitlist registration data."
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ValidationIssue"
-            }
-          }
-        }
-      },
-      "ServerErrorResponse": {
-        "type": "object",
-        "required": ["status", "statusCode", "message"],
-        "properties": {
-          "status": {
-            "type": "string",
-            "example": "error"
-          },
-          "statusCode": {
-            "type": "integer",
-            "example": 500
-          },
-          "message": {
-            "type": "string",
-            "example": "Internal Server Error"
-          }
-        }
-      }
+    "/api/v1/admin/campaigns/preview": {
+      "post": { "tags": ["Admin Campaigns"], "summary": "Preview branded campaign email", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Rendered HTML/text" } } }
+    },
+    "/api/v1/admin/campaigns/test": {
+      "post": { "tags": ["Admin Campaigns"], "summary": "Send test campaign email to admin", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Sent" } } }
+    },
+    "/api/v1/admin/campaigns": {
+      "get": { "tags": ["Admin Campaigns"], "summary": "List campaigns", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Campaign history" } } },
+      "post": { "tags": ["Admin Campaigns"], "summary": "Create and queue campaign", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "202": { "description": "Queued" } } }
+    },
+    "/api/v1/admin/campaigns/{id}": {
+      "get": { "tags": ["Admin Campaigns"], "summary": "Get campaign detail", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Campaign detail" } } }
+    },
+    "/api/v1/admin/campaigns/{id}/retry": {
+      "post": { "tags": ["Admin Campaigns"], "summary": "Retry failed campaign recipients", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "202": { "description": "Retry queued" } } }
+    },
+    "/api/v1/admin/vouchers": {
+      "get": { "tags": ["Admin Vouchers"], "summary": "List vouchers", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Voucher list" } } },
+      "post": { "tags": ["Admin Vouchers"], "summary": "Issue voucher", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "201": { "description": "Issued (plaintext code returned once)" } } }
+    },
+    "/api/v1/admin/vouchers/lookup": {
+      "post": { "tags": ["Admin Vouchers"], "summary": "Lookup voucher by code", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Voucher found" } } }
+    },
+    "/api/v1/admin/vouchers/{id}": {
+      "get": { "tags": ["Admin Vouchers"], "summary": "Get voucher detail and ledger", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Voucher detail" } } }
+    },
+    "/api/v1/admin/vouchers/{id}/redeem": {
+      "post": { "tags": ["Admin Vouchers"], "summary": "Redeem voucher amount", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Redeemed" } } }
+    },
+    "/api/v1/admin/vouchers/{id}/revoke": {
+      "post": { "tags": ["Admin Vouchers"], "summary": "Revoke voucher", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Revoked" } } }
+    },
+    "/api/v1/admin/products": {
+      "get": { "tags": ["Admin Products"], "summary": "List all products", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Products" } } },
+      "post": { "tags": ["Admin Products"], "summary": "Create product", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "201": { "description": "Created" } } }
+    },
+    "/api/v1/admin/products/{id}": {
+      "patch": { "tags": ["Admin Products"], "summary": "Update product", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" } } },
+      "delete": { "tags": ["Admin Products"], "summary": "Archive product", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Archived" } } }
+    },
+    "/api/v1/admin/products/{id}/variants": {
+      "post": { "tags": ["Admin Products"], "summary": "Add product variant", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "201": { "description": "Variant created" } } }
+    },
+    "/api/v1/admin/products/{id}/variants/{variantId}": {
+      "patch": { "tags": ["Admin Products"], "summary": "Update product variant", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }, { "name": "variantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" } } }
+    },
+    "/api/v1/admin/orders": {
+      "get": { "tags": ["Admin Orders"], "summary": "List all orders", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Orders" } } }
+    },
+    "/api/v1/admin/orders/{id}": {
+      "get": { "tags": ["Admin Orders"], "summary": "Get order detail", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Order detail" } } }
+    },
+    "/api/v1/admin/orders/{id}/status": {
+      "patch": { "tags": ["Admin Orders"], "summary": "Update fulfillment status (processing, shipped, delivered)", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" }, "409": { "description": "Invalid transition" } } }
+    },
+    "/api/v1/admin/orders/{id}/refund": {
+      "post": { "tags": ["Admin Orders"], "summary": "Refund order via Paystack", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Refund initiated" } } }
+    },
+    "/api/v1/webhooks/resend": {
+      "post": { "tags": ["Webhooks"], "summary": "Resend delivery/bounce webhook (Svix signature)", "responses": { "200": { "description": "Processed" } } }
+    },
+    "/api/v1/webhooks/paystack": {
+      "post": { "tags": ["Webhooks"], "summary": "Paystack webhook (charge.success, charge.failed, refund.processed)", "responses": { "200": { "description": "Processed" } } }
     }
   }
 }
