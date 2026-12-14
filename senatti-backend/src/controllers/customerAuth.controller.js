@@ -34,7 +34,7 @@ const issue = (res, c) => {
     env.CUSTOMER_AUTH_SECRET,
   );
   res.cookie(CUSTOMER_SESSION_COOKIE, token, cookie());
-  return c;
+  return { customer: c, token };
 };
 const invalid = (res, p) =>
   res
@@ -64,9 +64,9 @@ export async function register(req, res, next) {
       })
       .safeParse(req.body);
     if (!p.success) return invalid(res, p);
-    const c = issue(res, await registerCustomer(p.data));
+    const { customer: c, token } = issue(res, await registerCustomer(p.data));
     sendCustomerWelcomeEmail({ to: c.email, firstName: c.firstName }).catch(() => undefined);
-    res.status(201).json({ status: "success", data: { customer: c } });
+    res.status(201).json({ status: "success", data: { customer: c, token } });
   } catch (e) {
     next(e);
   }
@@ -80,8 +80,8 @@ export async function login(req, res, next) {
       return res
         .status(401)
         .json({ status: "error", message: "Invalid email or password." });
-    issue(res, c);
-    res.json({ status: "success", data: { customer: c } });
+    const { customer, token } = issue(res, c);
+    res.json({ status: "success", data: { customer, token } });
   } catch (e) {
     next(e);
   }

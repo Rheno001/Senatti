@@ -121,6 +121,7 @@ export async function loginAdmin(req, res, next) {
       status: 'success',
       data: {
         admin: authResult.admin,
+        token,
       },
     });
   } catch (error) {
