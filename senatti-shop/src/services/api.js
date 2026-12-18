@@ -1,4 +1,6 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '')
+  .replace(/\/+$/, '')
+  .replace(/\/api\/v1$/i, '');
 const API_PREFIX = '/api/v1';
 const CUSTOMER_TOKEN_KEY = 'senatti_customer_token';
 const CART_TOKEN_KEY = 'senatti_cart_token';
