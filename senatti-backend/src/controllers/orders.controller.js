@@ -348,7 +348,11 @@ export async function checkout(req, res, next) {
 
       if (!payment) {
         const ref = `sen_${result.order.id.replaceAll('-', '')}`;
-        const callbackBase = env.PAYSTACK_CALLBACK_URL || `${env.FRONTEND_URL.replace(/\/+$/, '')}${env.SHOP_BASE_PATH === '/' ? '' : `/${env.SHOP_BASE_PATH.split('/').filter(Boolean).join('/')}`}/payment/callback`;
+        const requestOrigin = req.get('origin');
+        const fallbackOrigin = requestOrigin || env.FRONTEND_URL.replace(/\/+$/, '');
+        const callbackBase =
+          env.PAYSTACK_CALLBACK_URL ||
+          `${fallbackOrigin.replace(/\/+$/, '')}/payment/callback`;
         const callbackUrl = new URL(callbackBase);
         callbackUrl.searchParams.set('orderId', result.order.id);
         const paystackData = await initializePaystack({

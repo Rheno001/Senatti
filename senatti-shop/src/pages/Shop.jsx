@@ -92,7 +92,7 @@ function ProductPage() {
   return <main className="shop-content shop-detail">
     <div className="shop-detail-image">{images[product.slug] ? <img src={images[product.slug]} alt={product.name} /> : <span className="shop-image-monogram">S</span>}</div>
     <section className="shop-detail-copy"><p className="eyebrow">{product.collectionName}</p><h1>{product.name}</h1><p className="shop-detail-price"><Money amount={price} currency={product.currency} /></p><p>{product.story || 'A considered piece from the Senatti collection, thoughtfully made with lasting intention.'}</p>
-      {product.variants?.length ? <label className="shop-field">Select size<select value={variant} onChange={(event) => setVariant(event.target.value)}><option value="">Choose a size</option>{product.variants.filter((item) => item.isActive && item.stockQty > item.reservedQty).map((item) => <option key={item.id} value={item.id}>{item.size}</option>)}</select></label> : <Notice>Availability details are coming soon.</Notice>}
+      {product.variants?.length ? <label className="shop-field">Select size<select value={variant} onChange={(event) => setVariant(event.target.value)}><option value="">Choose a size</option>{product.variants.filter((item) => item.isActive && item.stockQty > item.reservedQty).map((item) => <option key={item.id} value={item.id}>{item.size} ({item.stockQty - item.reservedQty} left)</option>)}</select></label> : <Notice>Availability details are coming soon.</Notice>}
       <button className="button dark-button" type="button" disabled={busy || !variant} onClick={addToBag}>{busy ? 'Adding…' : 'Add to bag'}</button><Notice>{message}</Notice><Link className="shop-back-link" to={shopHref()}>← Back to collection</Link>
     </section>
   </main>;
@@ -134,7 +134,7 @@ function AuthPage({ signup = false }) {
         clearGuestCartToken();
         await refreshCart();
       }
-      navigate(shopHref('account'), { replace: true });
+      navigate(shopHref(), { replace: true });
     } catch (requestError) { setError(requestError.message); }
     finally { setBusy(false); }
   }
@@ -200,9 +200,51 @@ function AccountPage({ page }) {
 }
 
 function PaymentCallbackPage() {
-  const [params] = useSearchParams(); const orderId = params.get('orderId'); const [state, setState] = useState('Verifying payment…');
-  useEffect(() => { if (!orderId) { setState('We could not identify this order.'); return; } getOrder(orderId).then(() => verifyPayment(orderId)).then((result) => setState(result?.data?.verified ? 'Payment confirmed. Thank you.' : 'Payment is still processing.')).catch((requestError) => setState(requestError.message)); }, [orderId]);
-  return <main className="shop-content shop-auth"><p className="eyebrow">Payment update</p><h1>{state}</h1><Link className="button dark-button" to={shopHref('account/orders')}>View orders</Link></main>;
+  const [params] = useSearchParams();
+  const orderId = params.get('orderId');
+  const { refresh: refreshCart } = useShopCart();
+  const [state, setState] = useState('Verifying payment…');
+  const [verified, setVerified] = useState(false);
+  const [orderInfo, setOrderInfo] = useState(null);
+
+  useEffect(() => {
+    if (!orderId) {
+      setState('We could not identify this order.');
+      return;
+    }
+    getOrder(orderId)
+      .then((orderRes) => {
+        setOrderInfo(orderRes?.data?.order || null);
+        return verifyPayment(orderId);
+      })
+      .then(async (result) => {
+        if (result?.data?.verified) {
+          setVerified(true);
+          setState('Payment confirmed. Thank you for your order.');
+          await refreshCart();
+        } else {
+          setState('Payment is still processing.');
+        }
+      })
+      .catch((requestError) => setState(requestError.message));
+  }, [orderId, refreshCart]);
+
+  return (
+    <main className="shop-content shop-auth">
+      <p className="eyebrow">Payment update</p>
+      <h1>{state}</h1>
+      {orderInfo && (
+        <p className="shop-muted">
+          Order {orderInfo.orderNumber} · <Money amount={orderInfo.totalMinor} currency={orderInfo.currency} />
+        </p>
+      )}
+      {verified && <Notice>Your order has been confirmed and your bag has been cleared.</Notice>}
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+        <Link className="button dark-button" to={shopHref('account/orders')}>View past orders</Link>
+        <Link className="button ivory-button" to={shopHref()}>Continue shopping</Link>
+      </div>
+    </main>
+  );
 }
 
 export default function Shop({ page }) {
