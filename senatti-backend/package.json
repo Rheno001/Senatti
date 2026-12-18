@@ -11,7 +11,8 @@
     "db:migrate": "drizzle-kit migrate",
     "test": "vitest run",
     "test:watch": "vitest",
-    "admin:create": "node scripts/create-admin.mjs"
+    "admin:create": "node scripts/create-admin.mjs",
+    "shop:seed": "node scripts/seed-products.mjs"
   },
   "dependencies": {
     "cors": "^2.8.6",
