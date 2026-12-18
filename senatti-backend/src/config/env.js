@@ -11,7 +11,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   SHOP_ENABLED: z
     .enum(['true', 'false'])
-    .default('false')
+    .default('true')
     .transform((value) => value === 'true'),
   CORS_ALLOWED_ORIGINS: z.string().optional().default(''),
   COOKIE_DOMAIN: z.string().optional().default(''),
