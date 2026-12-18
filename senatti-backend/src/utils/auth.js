@@ -108,7 +108,8 @@ export function verifyAdminToken(token, secret) {
   }
 }
 
-export const signCustomerToken = (payload, secret) => signAdminToken(payload, secret, 7 * 24 * 60 * 60);
+export const signCustomerToken = (payload, secret) =>
+  signAdminToken({ ...payload, role: 'customer' }, secret, 7 * 24 * 60 * 60);
 export const verifyCustomerToken = (token, secret) => verifyAdminToken(token, secret);
 
 /**

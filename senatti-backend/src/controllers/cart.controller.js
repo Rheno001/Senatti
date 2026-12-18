@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import db from '../config/database.js';
-import env from '../config/env.js';
 import { cartItems, carts, productVariants, products } from '../../database/schema/index.js';
 import { parseCookies } from '../utils/auth.js';
+import { sessionCookieOptions } from '../utils/cookieOptions.js';
 
 const MAX_ITEM_QUANTITY = 20;
 const CART_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -152,10 +152,7 @@ export async function add(req, res, next) {
 
     if (token) {
       res.cookie('senatti_cart', token, {
-        httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
-        path: '/api/v1',
+        ...sessionCookieOptions('/api/v1'),
         maxAge: CART_TTL_MS,
       });
     }

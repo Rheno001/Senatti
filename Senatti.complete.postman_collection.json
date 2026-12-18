@@ -1,0 +1,1139 @@
+{
+  "info": {
+    "_postman_id": "96de4c57-4c8f-4f11-8e1c-0acb7d76b9dd",
+    "name": "Senatti API Complete",
+    "description": "Complete backend collection. All monetary values are integer minor units. Customer and admin cookies are retained by Postman after login. Each request includes a representative backend response. Set baseUrl and run requests in folder order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "customerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "customerId", "value": "00000000-0000-0000-0000-000000000001" },
+    { "key": "addressId", "value": "00000000-0000-0000-0000-000000000002" },
+    { "key": "productId", "value": "00000000-0000-0000-0000-000000000003" },
+    { "key": "variantId", "value": "00000000-0000-0000-0000-000000000004" },
+    { "key": "cartItemId", "value": "00000000-0000-0000-0000-000000000005" },
+    { "key": "orderId", "value": "00000000-0000-0000-0000-000000000006" },
+    { "key": "voucherId", "value": "00000000-0000-0000-0000-000000000007" },
+    { "key": "subscriberId", "value": "00000000-0000-0000-0000-000000000009" },
+    { "key": "campaignId", "value": "00000000-0000-0000-0000-000000000008" },
+    { "key": "cartToken", "value": "" },
+    { "key": "voucherCode", "value": "SNTT-ABCD-EFGH-JKLM-NPQR" },
+    { "key": "resetToken", "value": "development-reset-token" }
+  ],
+  "item": [
+    {
+      "name": "01 Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/health" },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"ok\",\n  \"message\": \"Senatti API is running\",\n  \"timestamp\": \"2026-12-14T12:00:00.000Z\",\n  \"environment\": \"development\",\n  \"uptime\": 42\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Public Waitlist",
+      "item": [
+        {
+          "name": "Join waitlist",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Amara\",\n  \"lastName\": \"Okafor\",\n  \"email\": \"amara@example.com\",\n  \"source\": \"website\",\n  \"marketingConsent\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/waitlist"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"emailSent\": false,\n  \"message\": \"You have been added to the waitlist, though we could not send a confirmation email right now.\",\n  \"data\": { \"id\": \"uuid\", \"email\": \"amara@example.com\", \"status\": \"pending\" }\n}"
+            },
+            {
+              "name": "409 Conflict",
+              "status": "Conflict",
+              "code": 409,
+              "body": "{\n  \"status\": \"conflict\",\n  \"alreadyRegistered\": true,\n  \"message\": \"This email is already registered on the waitlist.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unsubscribe JSON",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/v1/waitlist/unsubscribe?token={{unsubscribeToken}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"You have been unsubscribed from Senatti waitlist updates.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Unsubscribe browser page",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/waitlist/unsubscribe?token={{unsubscribeToken}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "<!doctype html><html><body>Unsubscribed</body></html>"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Customer Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b=pm.response.json(); pm.collectionVariables.set('customerId',b.data.customer.id); if(b.data.token) pm.collectionVariables.set('customerToken',b.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Amara\",\n  \"lastName\": \"Okafor\",\n  \"email\": \"amara@example.com\",\n  \"phone\": \"+2348000000000\",\n  \"password\": \"a-strong-password-123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"customer\": { \"id\": \"uuid\", \"firstName\": \"Amara\", \"lastName\": \"Okafor\", \"email\": \"amara@example.com\", \"phone\": \"+2348000000000\" }, \"token\": \"signed-token\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"amara@example.com\",\n  \"password\": \"a-strong-password-123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"customer\": { \"id\": \"uuid\", \"email\": \"amara@example.com\" }, \"token\": \"signed-token\" }\n}"
+            },
+            {
+              "name": "401 Unauthorized",
+              "status": "Unauthorized",
+              "code": 401,
+              "body": "{\n  \"status\": \"error\",\n  \"message\": \"Invalid email or password.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Forgot password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"amara@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"If the account exists, reset instructions have been sent.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"password\": \"another-strong-password-123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/reset-password"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Password reset successfully.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Current customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customerToken}}",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/me"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"customer\": { \"id\": \"uuid\", \"email\": \"amara@example.com\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Signed out.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Customer Profile and Addresses",
+      "item": [
+        {
+          "name": "Update profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Amara\",\n  \"phone\": \"+2348111111111\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customers/me"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"customer\": { \"id\": \"uuid\", \"phone\": \"+2348111111111\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List addresses",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/customers/me/addresses"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add address",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Home\",\n  \"recipientName\": \"Amara Okafor\",\n  \"phone\": \"+2348000000000\",\n  \"line1\": \"12 Example Street\",\n  \"city\": \"Abuja\",\n  \"state\": \"FCT\",\n  \"country\": \"NG\",\n  \"isDefault\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/customers/me/addresses"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"address\": { \"id\": \"uuid\", \"label\": \"Home\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update address",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"city\": \"Lagos\"\n}" },
+            "url": "{{baseUrl}}/api/v1/customers/me/addresses/{{addressId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"address\": { \"id\": \"uuid\", \"city\": \"Lagos\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete address",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/customers/me/addresses/{{addressId}}"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Catalog and Cart",
+      "item": [
+        {
+          "name": "List products",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/products" },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": [{ \"id\": \"uuid\", \"slug\": \"conviction\", \"name\": \"Conviction\", \"priceMinor\": 18500000, \"currency\": \"NGN\", \"variants\": [] }]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get product",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/products/conviction"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"product\": { \"id\": \"uuid\", \"slug\": \"conviction\", \"variants\": [] } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get cart",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-cart-token",
+                "value": "{{cartToken}}",
+                "disabled": true
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/cart"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"cart\": { \"id\": \"uuid\", \"items\": [], \"subtotalMinor\": 0 } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add cart item",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              {
+                "key": "x-cart-token",
+                "value": "{{cartToken}}",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variantId}}\",\n  \"quantity\": 1,\n  \"measurements\": {}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/cart/items"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"cart\": { \"id\": \"uuid\", \"items\": [{ \"id\": \"uuid\", \"quantity\": 1 }], \"subtotalMinor\": 18500000 }, \"cartToken\": \"guest-token\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update cart item",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 2\n}" },
+            "url": "{{baseUrl}}/api/v1/cart/items/{{cartItemId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"cart\": { \"subtotalMinor\": 37000000 } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Remove cart item",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/cart/items/{{cartItemId}}"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Clear cart",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/v1/cart" },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Merge guest cart",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-cart-token", "value": "{{cartToken}}" }],
+            "url": "{{baseUrl}}/api/v1/cart/merge"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"cart\": { \"id\": \"uuid\", \"items\": [] } }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Checkout and Customer Orders",
+      "item": [
+        {
+          "name": "Quote checkout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"voucherCode\": \"{{voucherCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/checkout/quote"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"subtotalMinor\": 18500000, \"shippingMinor\": 0, \"voucherDiscountMinor\": 500000, \"totalMinor\": 18000000, \"currency\": \"NGN\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Checkout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"voucherCode\": \"{{voucherCode}}\",\n  \"idempotencyKey\": \"checkout-20261214-0001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/checkout"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"duplicate\": false,\n  \"data\": { \"order\": { \"id\": \"uuid\", \"orderNumber\": \"SEN-2026-AB12CD34\", \"status\": \"pending_payment\", \"totalMinor\": 18000000 }, \"payment\": { \"providerReference\": \"sen_reference\", \"authorizationUrl\": \"https://checkout.paystack.com/example\", \"accessCode\": \"access-code\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Guest checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-cart-token", "value": "{{cartToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guestEmail\": \"amara@example.com\",\n  \"shippingAddress\": {\n    \"recipientName\": \"Amara Okafor\",\n    \"phone\": \"+2348000000000\",\n    \"line1\": \"12 Example Street\",\n    \"city\": \"Abuja\",\n    \"state\": \"FCT\",\n    \"country\": \"NG\"\n  },\n  \"voucherCode\": \"{{voucherCode}}\",\n  \"idempotencyKey\": \"guest-checkout-20261216-0001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/checkout"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"duplicate\": false,\n  \"data\": { \"order\": { \"id\": \"uuid\", \"guestEmail\": \"amara@example.com\", \"status\": \"pending_payment\" }, \"guestOrderToken\": \"one-time-guest-order-token\", \"payment\": { \"authorizationUrl\": \"https://checkout.paystack.com/example\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List orders",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/orders" },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get order",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"order\": { \"id\": \"uuid\", \"status\": \"pending_payment\" }, \"items\": [], \"payment\": { \"status\": \"pending\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify payment",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/verify-payment"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"verified\": true, \"order\": { \"status\": \"paid\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel unpaid order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}/cancel"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Order cancelled.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Admin Authentication",
+      "item": [
+        {
+          "name": "Admin login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@senatti.co\",\n  \"password\": \"your-admin-password\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/auth/login"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"admin\": { \"id\": \"uuid\", \"email\": \"admin@senatti.co\", \"role\": \"admin\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin current session",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/auth/me"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"admin\": { \"id\": \"uuid\", \"role\": \"admin\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Admin logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/auth/logout"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Signed out successfully.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Admin Catalog and Orders",
+      "item": [
+        {
+          "name": "List admin products",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/products"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create product",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"conviction\",\n  \"name\": \"Conviction\",\n  \"collectionName\": \"Collection 001 - Becoming\",\n  \"priceMinor\": 18500000,\n  \"currency\": \"NGN\",\n  \"isMadeToOrder\": true,\n  \"editionLimit\": 50\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/products"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"product\": { \"id\": \"uuid\", \"slug\": \"conviction\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update product",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priceMinor\": 19000000,\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"product\": { \"id\": \"uuid\", \"priceMinor\": 19000000 } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Archive product",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}"
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "body": ""
+            }
+          ]
+        },
+        {
+          "name": "Add variant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SEN-CONV-S\",\n  \"size\": \"S\",\n  \"stockQty\": 10,\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}/variants"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"variant\": { \"id\": \"uuid\", \"sku\": \"SEN-CONV-S\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update variant",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"stockQty\": 12\n}" },
+            "url": "{{baseUrl}}/api/v1/admin/products/{{productId}}/variants/{{variantId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"variant\": { \"id\": \"uuid\", \"stockQty\": 12 } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List admin orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/orders"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get admin order",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"order\": { \"id\": \"uuid\" }, \"items\": [], \"payment\": {} }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update fulfillment status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"shipped\"\n}" },
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/status"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"order\": { \"id\": \"uuid\", \"status\": \"shipped\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Refund order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/refund"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Refund initiated.\",\n  \"data\": { \"order\": { \"status\": \"refunded\" } }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Admin Waitlist Campaigns and Vouchers",
+      "item": [
+        {
+          "name": "List waitlist subscribers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/waitlist?page=1&limit=20"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"summary\": { \"totalSignups\": 1, \"eligibleSignups\": 1 },\n  \"data\": [],\n  \"pagination\": { \"page\": 1, \"limit\": 20, \"total\": 1, \"totalPages\": 1 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Issue waitlist invitation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/waitlist/{{subscriberId}}/invite"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"subscriber\": { \"id\": \"uuid\", \"email\": \"amara@example.com\" }, \"expiresAt\": \"2026-12-19T12:00:00.000Z\", \"emailSent\": true }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Preview campaign",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Private update\",\n  \"message\": \"Hi {{first_name}},\\n\\nWelcome to Senatti.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/campaigns/preview"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"subject\": \"Private update\", \"html\": \"<html>...</html>\", \"text\": \"Hi Amara\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send campaign test",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Test\",\n  \"message\": \"Test message\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/campaigns/test"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Test email sent to admin@senatti.co.\",\n  \"data\": { \"recipient\": \"admin@senatti.co\", \"providerId\": \"email-id\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create campaign",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subject\": \"Private update\",\n  \"message\": \"Hello {{first_name}}\",\n  \"mode\": \"all\",\n  \"subscriberIds\": [],\n  \"idempotencyKey\": \"campaign-20261214-0001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/campaigns"
+          },
+          "response": [
+            {
+              "name": "202 Accepted",
+              "status": "Accepted",
+              "code": 202,
+              "body": "{\n  \"status\": \"success\",\n  \"duplicate\": false,\n  \"data\": { \"campaign\": { \"id\": \"uuid\", \"status\": \"queued\" } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List campaigns",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/campaigns?page=1&limit=15"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": [],\n  \"pagination\": { \"page\": 1, \"limit\": 15, \"total\": 0, \"totalPages\": 0 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get campaign",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"campaign\": { \"id\": \"uuid\" }, \"recipients\": [] }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Retry campaign failures",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/retry"
+          },
+          "response": [
+            {
+              "name": "202 Accepted",
+              "status": "Accepted",
+              "code": 202,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"retriedCount\": 1 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Issue voucher",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amountMinor\": 500000,\n  \"currency\": \"NGN\",\n  \"recipientEmail\": \"amara@example.com\",\n  \"note\": \"Private client gift\",\n  \"idempotencyKey\": \"voucher-issue-20261214-0001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/vouchers"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"duplicate\": false,\n  \"message\": \"Voucher created. Store its code securely; it will not be returned again.\",\n  \"data\": { \"voucher\": { \"id\": \"uuid\", \"remainingAmountMinor\": 500000 }, \"code\": \"SNTT-ABCD-EFGH-JKLM-NPQR\" }\n}"
+            }
+          ]
+        },
+        {
+          "name": "List vouchers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/vouchers?page=1&limit=20"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": [],\n  \"pagination\": { \"page\": 1, \"limit\": 20, \"total\": 0, \"totalPages\": 0 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Lookup voucher",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{voucherCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/lookup"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"voucher\": { \"id\": \"uuid\", \"remainingAmountMinor\": 500000 } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get voucher ledger",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/{{voucherId}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"voucher\": { \"id\": \"uuid\" }, \"ledger\": [] }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Redeem voucher as admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{voucherCode}}\",\n  \"amountMinor\": 100000,\n  \"externalReference\": \"PRIVATE-ORDER-1\",\n  \"idempotencyKey\": \"voucher-redeem-20261214-0001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/{{voucherId}}/redeem"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"status\": \"success\",\n  \"data\": { \"voucher\": { \"remainingAmountMinor\": 400000 }, \"ledgerEntry\": { \"entryType\": \"redemption\", \"amountMinor\": -100000 } }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Revoke voucher",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Reported lost\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/{{voucherId}}/revoke"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Voucher revoked.\",\n  \"data\": { \"voucher\": { \"status\": \"revoked\" } }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Webhooks",
+      "item": [
+        {
+          "name": "Resend webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "svix-id", "value": "msg_example" },
+              { "key": "svix-timestamp", "value": "{{$timestamp}}" },
+              { "key": "svix-signature", "value": "v1,signature" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"email.delivered\",\n  \"data\": { \"email_id\": \"provider-email-id\" }\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/webhooks/resend"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"processed\": true\n}"
+            }
+          ]
+        },
+        {
+          "name": "Paystack webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-paystack-signature", "value": "hmac-sha512-hex" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": { \"reference\": \"sen_reference\", \"amount\": 18000000, \"status\": \"success\" }\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/webhooks/paystack"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"processed\": true\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

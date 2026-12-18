@@ -46,7 +46,7 @@ export async function requireAdminAuth(req, res, next) {
     }
 
     const payload = verifyAdminToken(token, env.ADMIN_AUTH_SECRET);
-    if (!payload || !payload.sub) {
+    if (!payload || !payload.sub || payload.role !== 'admin') {
       return res.status(401).json({
         status: 'error',
         statusCode: 401,

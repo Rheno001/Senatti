@@ -42,6 +42,8 @@ describe.skipIf(!hasDb)('PostgreSQL commerce, voucher checkout, and webhook inte
   let createdVoucherIds = [];
 
   beforeAll(async () => {
+    env.SHOP_ENABLED = true;
+
     // Ensure test secrets exist in-process without mutating .env
     if (!env.ADMIN_AUTH_SECRET || env.ADMIN_AUTH_SECRET.length < 32) {
       env.ADMIN_AUTH_SECRET = 'test-admin-secret-at-least-32-characters-long';

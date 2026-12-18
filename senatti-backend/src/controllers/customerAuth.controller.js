@@ -12,6 +12,7 @@ import {
   sendCustomerPasswordResetEmail,
   sendCustomerWelcomeEmail,
 } from "../services/email.service.js";
+import { clearSessionCookieOptions, sessionCookieOptions } from '../utils/cookieOptions.js';
 const creds = z.object({
   email: z.string().trim().email(),
   password: z.string().min(12).max(200),
@@ -21,13 +22,7 @@ const profile = z.object({
   lastName: z.string().trim().min(1).max(80).optional(),
   phone: z.string().trim().max(32).optional(),
 });
-const cookie = () => ({
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: env.NODE_ENV === "production" ? "none" : "lax",
-  path: "/api/v1",
-  maxAge: 604800000,
-});
+const cookie = () => sessionCookieOptions('/api/v1');
 const issue = (res, c) => {
   const token = signCustomerToken(
     { sub: c.id, sv: c.sessionVersion },
@@ -61,6 +56,7 @@ export async function register(req, res, next) {
         firstName: z.string().trim().min(1).max(80),
         lastName: z.string().trim().min(1).max(80),
         phone: z.string().trim().max(32).optional(),
+        inviteToken: z.string().min(20).max(200).optional(),
       })
       .safeParse(req.body);
     if (!p.success) return invalid(res, p);
@@ -91,7 +87,7 @@ export async function logout(req, res, next) {
     await updateCustomer(req.customer.id, {
       sessionVersion: req.customer.sessionVersion + 1,
     });
-    res.clearCookie(CUSTOMER_SESSION_COOKIE, cookie());
+    res.clearCookie(CUSTOMER_SESSION_COOKIE, clearSessionCookieOptions('/api/v1'));
     res.json({ status: "success", message: "Signed out." });
   } catch (e) {
     next(e);

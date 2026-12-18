@@ -7,6 +7,7 @@ import {
   signAdminToken,
 } from '../utils/auth.js';
 import { authenticateAdmin } from '../services/adminAuth.service.js';
+import { clearSessionCookieOptions, sessionCookieOptions } from '../utils/cookieOptions.js';
 
 const loginSchema = z.object({
   email: emailSchema,
@@ -39,14 +40,7 @@ function checkLoginRateLimit(ip) {
 }
 
 function getCookieOptions() {
-  const isProduction = env.NODE_ENV === 'production';
-  return {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
-    path: '/api/v1/admin',
-    maxAge: ADMIN_SESSION_TTL_SECONDS * 1000,
-  };
+  return sessionCookieOptions('/api/v1/admin', ADMIN_SESSION_TTL_SECONDS * 1000);
 }
 
 /**
@@ -133,13 +127,7 @@ export async function loginAdmin(req, res, next) {
  * POST /api/v1/admin/auth/logout
  */
 export function logoutAdmin(req, res) {
-  const isProduction = env.NODE_ENV === 'production';
-  res.clearCookie(ADMIN_SESSION_COOKIE, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
-    path: '/api/v1/admin',
-  });
+  res.clearCookie(ADMIN_SESSION_COOKIE, clearSessionCookieOptions('/api/v1/admin'));
 
   return res.status(200).json({
     status: 'success',

@@ -10,6 +10,7 @@ import {
 import {
   registerSubscriber,
   listSubscribers,
+  issueWaitlistInvitation,
 } from '../services/waitlist.service.js';
 
 /**
@@ -147,6 +148,27 @@ export async function unsubscribeFromWaitlist(req, res, next) {
           body: 'Your email address has been removed from future Senatti waitlist updates and collection emails.',
         })
       );
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * POST /api/v1/admin/waitlist/invite/:id
+ * Admin endpoint to issue a waitlist invitation to a subscriber.
+ */
+export async function inviteWaitlistSubscriber(req, res, next) {
+  try {
+    const result = await issueWaitlistInvitation(req.params.id);
+    return res.status(201).json({
+      status: 'success',
+      data: {
+        subscriber: result.subscriber,
+        expiresAt: result.expiresAt,
+        emailSent: result.emailSent,
+        ...(env.NODE_ENV !== 'production' ? { developmentInviteUrl: result.inviteUrl } : {}),
+      },
+    });
   } catch (error) {
     return next(error);
   }

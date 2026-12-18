@@ -9,6 +9,7 @@ const configuredOrigins = [
   'http://localhost:5174',
   env.FRONTEND_URL,
   env.ADMIN_URL,
+  env.CORS_ALLOWED_ORIGINS,
 ];
 
 function normalizeOrigin(origin) {

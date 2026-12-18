@@ -221,11 +221,14 @@ export async function receivePaystackWebhook(req, res, next) {
         .from(customers)
         .where(eq(customers.id, emailNotification.order.customerId))
         .limit(1);
-      if (customer) {
+      const recipient = customer || (emailNotification.order.guestEmail
+        ? { email: emailNotification.order.guestEmail, firstName: emailNotification.order.shippingAddressSnapshot?.recipientName }
+        : null);
+      if (recipient) {
         sendOrderTransactionalEmail({
           type: emailNotification.type,
-          to: customer.email,
-          firstName: customer.firstName,
+          to: recipient.email,
+          firstName: recipient.firstName,
           order: emailNotification.order,
           items: emailNotification.items,
         }).catch(() => undefined);

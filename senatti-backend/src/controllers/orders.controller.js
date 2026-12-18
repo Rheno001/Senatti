@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import db from '../config/database.js';
 import env from '../config/env.js';
 import {
@@ -17,6 +17,7 @@ import { initializePaystack, refundPaystack, verifyPaystack } from '../services/
 import { previewVoucherForOrder, redeemVoucherForOrderInTx } from '../services/voucher.service.js';
 import { sendOrderTransactionalEmail } from '../services/email.service.js';
 import { calculateShippingMinor } from '../utils/shipping.js';
+import { parseCookies } from '../utils/auth.js';
 
 const fail = (message, statusCode = 400) => {
   const err = new Error(message);
@@ -39,12 +40,54 @@ async function findOwnOrder(id, customerId) {
   return rows[0] || null;
 }
 
-async function loadActiveCartLines(customerId, executor = db) {
-  const [cart] = await executor
-    .select()
-    .from(carts)
-    .where(and(eq(carts.customerId, customerId), eq(carts.status, 'active')))
-    .limit(1);
+const tokenHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+function deterministicGuestOrderToken(req, idempotencyKey) {
+  const cartToken = guestCartToken(req);
+  if (!cartToken) throw fail('Guest cart token is required.', 401);
+  if (!env.CUSTOMER_AUTH_SECRET || env.CUSTOMER_AUTH_SECRET.length < 32) {
+    throw fail('Guest checkout signing is not configured.', 503);
+  }
+  return crypto.createHmac('sha256', env.CUSTOMER_AUTH_SECRET)
+    .update(`${cartToken}:${idempotencyKey}`)
+    .digest('base64url');
+}
+
+function guestCartToken(req) {
+  return req.get('x-cart-token') || parseCookies(req.headers.cookie).senatti_cart || null;
+}
+
+function guestOrderToken(req) {
+  return req.get('x-order-token') || null;
+}
+
+async function findGuestCart(req, executor = db) {
+  const token = guestCartToken(req);
+  if (!token) throw fail('Guest cart token is required.', 401);
+  const [cart] = await executor.select().from(carts).where(and(
+    eq(carts.guestTokenHash, tokenHash(token)),
+    eq(carts.status, 'active'),
+    gt(carts.expiresAt, new Date()),
+  )).limit(1);
+  if (!cart) throw fail('Active guest cart not found.', 404);
+  return cart;
+}
+
+async function findAuthorizedOrder(req) {
+  if (req.customer) return findOwnOrder(req.params.id, req.customer.id);
+  const token = guestOrderToken(req);
+  if (!token) return null;
+  const [order] = await db.select().from(orders).where(and(
+    eq(orders.id, req.params.id),
+    eq(orders.guestTokenHash, tokenHash(token)),
+  )).limit(1);
+  return order || null;
+}
+
+async function loadActiveCartLines(req, executor = db) {
+  const cart = req.customer
+    ? (await executor.select().from(carts).where(and(eq(carts.customerId, req.customer.id), eq(carts.status, 'active'))).limit(1))[0]
+    : await findGuestCart(req, executor);
   if (!cart) {
     throw fail('Active cart not found.', 404);
   }
@@ -65,8 +108,8 @@ async function loadActiveCartLines(customerId, executor = db) {
 
 export async function quote(req, res, next) {
   try {
-    const { addressId, voucherCode } = req.body || {};
-    let address = null;
+    const { addressId, voucherCode, shippingAddress } = req.body || {};
+    let address = shippingAddress || null;
     if (addressId) {
       const [found] = await db
         .select()
@@ -83,8 +126,11 @@ export async function quote(req, res, next) {
       }
       address = found;
     }
+    if (!req.customer && (!req.body?.guestEmail || !address)) {
+      throw fail('Guest email and shippingAddress are required for a guest quote.');
+    }
 
-    const { cart, lines } = await loadActiveCartLines(req.customer.id);
+    const { cart, lines } = await loadActiveCartLines(req);
     let subtotalMinor = 0;
     const quotedItems = lines.map((x) => {
       if (!x.v.isActive || !x.p.isActive || x.v.stockQty - x.v.reservedQty < x.i.quantity) {
@@ -115,7 +161,7 @@ export async function quote(req, res, next) {
         code: voucherCode,
         currency: cart.currency,
         orderAmountMinor: preVoucherTotal,
-        customerEmail: req.customer.email,
+        customerEmail: req.customer?.email || req.body?.guestEmail,
       });
       voucherDiscountMinor = preview.discountMinor;
       voucher = preview.voucher;
@@ -144,9 +190,9 @@ export async function quote(req, res, next) {
 }
 
 async function createOrderFromCart(req) {
-  const { idempotencyKey, addressId, voucherCode } = req.body || {};
-  if (!idempotencyKey || !addressId) {
-    throw fail('idempotencyKey and addressId are required.');
+  const { idempotencyKey, addressId, voucherCode, guestEmail, shippingAddress } = req.body || {};
+  if (!idempotencyKey || (!req.customer && (!guestEmail || !shippingAddress))) {
+    throw fail('idempotencyKey and guest email/address (or an account addressId) are required.');
   }
 
   const [prior] = await db
@@ -155,26 +201,32 @@ async function createOrderFromCart(req) {
     .where(eq(orders.idempotencyKey, idempotencyKey))
     .limit(1);
   if (prior) {
+    const retryToken = req.customer ? null : deterministicGuestOrderToken(req, idempotencyKey);
+    if (!req.customer && (!prior.guestTokenHash || tokenHash(retryToken) !== prior.guestTokenHash || prior.guestEmail !== String(guestEmail).trim().toLowerCase())) {
+      throw fail('This idempotency key belongs to a different checkout.', 409);
+    }
     const items = await db.select().from(orderItems).where(eq(orderItems.orderId, prior.id));
-    return { order: prior, items, duplicate: true };
+    return { order: prior, items, duplicate: true, guestOrderToken: retryToken };
   }
 
-  const [address] = await db
-    .select()
-    .from(customerAddresses)
-    .where(
-      and(
-        eq(customerAddresses.id, addressId),
-        eq(customerAddresses.customerId, req.customer.id)
-      )
-    )
-    .limit(1);
-  if (!address) {
-    throw fail('Shipping address not found.', 404);
+  let address = shippingAddress || null;
+  if (req.customer && addressId) {
+    const [savedAddress] = await db
+      .select()
+      .from(customerAddresses)
+      .where(and(eq(customerAddresses.id, addressId), eq(customerAddresses.customerId, req.customer.id)))
+      .limit(1);
+    if (!savedAddress) throw fail('Shipping address not found.', 404);
+    address = savedAddress;
   }
+  if (!address || !address.recipientName || !address.phone || !address.line1 || !address.city || !address.state || !address.country) {
+    throw fail('Complete shipping address details are required.');
+  }
+  const email = req.customer?.email || String(guestEmail).trim().toLowerCase();
+  const rawGuestOrderToken = req.customer ? null : deterministicGuestOrderToken(req, idempotencyKey);
 
   return db.transaction(async (tx) => {
-    const { cart, lines } = await loadActiveCartLines(req.customer.id, tx);
+    const { cart, lines } = await loadActiveCartLines(req, tx);
 
     let subtotalMinor = 0;
     const lockedVariants = [];
@@ -209,8 +261,8 @@ async function createOrderFromCart(req) {
         code: voucherCode,
         currency: cart.currency,
         orderAmountMinor: preVoucherTotal,
-        customerId: req.customer.id,
-        customerEmail: req.customer.email,
+        customerId: req.customer?.id,
+        customerEmail: email,
         orderId,
         orderNumber,
       });
@@ -241,7 +293,9 @@ async function createOrderFromCart(req) {
       .values({
         id: orderId,
         orderNumber,
-        customerId: req.customer.id,
+        customerId: req.customer?.id || null,
+        guestEmail: req.customer ? null : email,
+        guestTokenHash: rawGuestOrderToken ? tokenHash(rawGuestOrderToken) : null,
         status: isZeroTotal ? 'paid' : 'pending_payment',
         currency: cart.currency,
         subtotalMinor,
@@ -251,6 +305,7 @@ async function createOrderFromCart(req) {
         shippingAddressSnapshot: address,
         voucherId,
         idempotencyKey,
+        isTest: env.NODE_ENV !== 'production' || env.PAYSTACK_SECRET_KEY.startsWith('sk_test_'),
         paidAt: isZeroTotal ? now : null,
       })
       .returning();
@@ -275,7 +330,7 @@ async function createOrderFromCart(req) {
 
     await tx.update(carts).set({ status: 'converted' }).where(eq(carts.id, cart.id));
 
-    return { order, items: insertedItems, duplicate: false };
+    return { order, items: insertedItems, duplicate: false, guestOrderToken: rawGuestOrderToken };
   });
 }
 
@@ -293,18 +348,21 @@ export async function checkout(req, res, next) {
 
       if (!payment) {
         const ref = `sen_${result.order.id.replaceAll('-', '')}`;
+        const callbackBase = env.PAYSTACK_CALLBACK_URL || `${env.FRONTEND_URL.replace(/\/+$/, '')}${env.SHOP_BASE_PATH === '/' ? '' : `/${env.SHOP_BASE_PATH.split('/').filter(Boolean).join('/')}`}/payment/callback`;
+        const callbackUrl = new URL(callbackBase);
+        callbackUrl.searchParams.set('orderId', result.order.id);
         const paystackData = await initializePaystack({
-          email: req.customer.email,
+          email: result.order.guestEmail || req.customer?.email,
           amount: result.order.totalMinor,
           currency: result.order.currency,
           reference: ref,
-          callback_url: env.PAYSTACK_CALLBACK_URL || undefined,
+          callback_url: callbackUrl.toString(),
           metadata: { orderId: result.order.id, orderNumber: result.order.orderNumber },
         });
         [payment] = await db
           .insert(payments)
           .values({
-            customerId: req.customer.id,
+            customerId: req.customer?.id || null,
             orderId: result.order.id,
             providerReference: ref,
             accessCode: paystackData.access_code,
@@ -319,8 +377,8 @@ export async function checkout(req, res, next) {
     if (!result.duplicate) {
       sendOrderTransactionalEmail({
         type: 'confirmation',
-        to: req.customer.email,
-        firstName: req.customer.firstName,
+        to: result.order.guestEmail || req.customer?.email,
+        firstName: req.customer?.firstName || result.order.shippingAddressSnapshot?.recipientName,
         order: result.order,
         items: result.items,
       }).catch(() => undefined);
@@ -329,7 +387,7 @@ export async function checkout(req, res, next) {
     return res.status(result.duplicate ? 200 : 201).json({
       status: 'success',
       duplicate: result.duplicate,
-      data: { order: result.order, payment },
+      data: { order: result.order, payment, ...(result.guestOrderToken ? { guestOrderToken: result.guestOrderToken } : {}) },
     });
   } catch (err) {
     return next(err);
@@ -351,7 +409,7 @@ export async function list(req, res, next) {
 
 export async function detail(req, res, next) {
   try {
-    const order = await findOwnOrder(req.params.id, req.customer.id);
+    const order = await findAuthorizedOrder(req);
     if (!order) {
       return res.status(404).json({ status: 'error', message: 'Order not found.' });
     }
@@ -369,7 +427,7 @@ export async function detail(req, res, next) {
 
 export async function verify(req, res, next) {
   try {
-    const order = await findOwnOrder(req.params.id, req.customer.id);
+    const order = await findAuthorizedOrder(req);
     if (!order) {
       return res.status(404).json({ status: 'error', message: 'Order not found.' });
     }
@@ -377,7 +435,7 @@ export async function verify(req, res, next) {
       return res.json({ status: 'success', data: { verified: true, order } });
     }
 
-    const [payment] = await db
+      const [payment] = await db
       .select()
       .from(payments)
       .where(eq(payments.orderId, order.id))
@@ -431,8 +489,8 @@ export async function verify(req, res, next) {
       if (!updated.alreadyPaid) {
         sendOrderTransactionalEmail({
           type: 'receipt',
-          to: req.customer.email,
-          firstName: req.customer.firstName,
+            to: order.guestEmail || req.customer?.email,
+          firstName: req.customer?.firstName || order.shippingAddressSnapshot?.recipientName,
           order: updated.order,
           items: updated.items,
         }).catch(() => undefined);
@@ -466,7 +524,7 @@ export async function releaseReservedOrderStock(tx, orderId) {
 
 export async function cancel(req, res, next) {
   try {
-    const order = await findOwnOrder(req.params.id, req.customer.id);
+    const order = await findAuthorizedOrder(req);
     if (!order) {
       return res.status(404).json({ status: 'error', message: 'Order not found.' });
     }
@@ -550,16 +608,19 @@ export async function updateStatus(req, res, next) {
       .where(and(eq(orders.id, existing.id), eq(orders.status, existing.status)))
       .returning();
 
-    const [customer] = await db
+    const [customer] = updated.customerId ? await db
       .select({ email: customers.email, firstName: customers.firstName })
       .from(customers)
       .where(eq(customers.id, updated.customerId))
-      .limit(1);
-    if (customer) {
+      .limit(1) : [];
+    const recipient = customer || (updated.guestEmail
+      ? { email: updated.guestEmail, firstName: updated.shippingAddressSnapshot?.recipientName }
+      : null);
+    if (recipient) {
       sendOrderTransactionalEmail({
         type: nextStatus,
-        to: customer.email,
-        firstName: customer.firstName,
+        to: recipient.email,
+        firstName: recipient.firstName,
         order: updated,
       }).catch(() => undefined);
     }
@@ -608,16 +669,19 @@ export async function refund(req, res, next) {
         .returning();
     });
 
-    const [customer] = await db
+    const [customer] = updatedOrder.customerId ? await db
       .select({ email: customers.email, firstName: customers.firstName })
       .from(customers)
       .where(eq(customers.id, updatedOrder.customerId))
-      .limit(1);
-    if (customer) {
+      .limit(1) : [];
+    const recipient = customer || (updatedOrder.guestEmail
+      ? { email: updatedOrder.guestEmail, firstName: updatedOrder.shippingAddressSnapshot?.recipientName }
+      : null);
+    if (recipient) {
       sendOrderTransactionalEmail({
         type: 'refunded',
-        to: customer.email,
-        firstName: customer.firstName,
+        to: recipient.email,
+        firstName: recipient.firstName,
         order: updatedOrder,
       }).catch(() => undefined);
     }

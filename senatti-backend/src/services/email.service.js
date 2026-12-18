@@ -183,6 +183,14 @@ export function buildCampaignEmailContent({
  * Low-level Resend sender with inline Senatti wordmark attachment.
  */
 async function sendWithResend({ to, subject, html, text, unsubscribeUrl = '' }, resendClient = null) {
+  if (!isAllowedRecipient(to)) {
+    return {
+      success: false,
+      providerId: null,
+      error: 'Email blocked by the non-production recipient allow-list.',
+      statusCode: 403,
+    };
+  }
   if (!env.RESEND_API_KEY) {
     return {
       success: false,
@@ -443,4 +451,32 @@ export async function sendOrderTransactionalEmail({ type, to, firstName, order, 
   const { subject, html, text } = buildOrderTransactionalContent({ type, firstName, order, items });
   const result = await sendWithResend({ to, subject, html, text }, resendClient);
   return { success: result.success, providerId: result.providerId, error: result.error };
+}
+
+function isAllowedRecipient(to) {
+  if (env.NODE_ENV === 'production') return true;
+  const allowed = new Set(
+    env.EMAIL_ALLOWED_RECIPIENTS.split(',')
+      .map((address) => address.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const recipients = (Array.isArray(to) ? to : [to])
+    .flatMap((address) => String(address || '').split(','))
+    .map((address) => address.trim().toLowerCase())
+    .filter(Boolean);
+  return recipients.length > 0 && recipients.every((address) => allowed.has(address));
+}
+
+/**
+ * Sends a branded waitlist invitation email with a secure, expiring link.
+ */
+export async function sendWaitlistInvitationEmail({ to, firstName, inviteUrl }, resendClient = null) {
+  const name = typeof firstName === 'string' && firstName.trim() ? firstName.trim() : '';
+  const greeting = name ? `Hi ${escapeHtml(name)},` : 'Hello,';
+  const safeUrl = escapeHtml(inviteUrl);
+  const subject = 'Your private Senatti invitation';
+  const bodyHtml = `<p style="margin:0 0 18px 0;font-size:17px;color:#2e2420;">${greeting}</p><p style="margin:0 0 18px 0;">You are invited to create your Senatti client account and explore the collection.</p><p style="margin:24px 0;"><a href="${safeUrl}" style="display:inline-block;padding:12px 24px;background-color:#3b2321;color:#f4f1eb;text-decoration:none;">Accept invitation</a></p><p style="margin:0;color:#63584f;font-size:14px;">This invitation can be used once and expires in 72 hours.</p>`;
+  const html = renderBrandedEmailShell({ title: subject, bodyHtml, logoMode: 'cid' });
+  const text = `${name ? `Hi ${name},` : 'Hello,'}\n\nYou are invited to create your Senatti client account. This link can be used once and expires in 72 hours:\n${inviteUrl}`;
+  return sendWithResend({ to, subject, html, text }, resendClient);
 }
