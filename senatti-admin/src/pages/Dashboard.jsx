@@ -121,10 +121,8 @@ export default function Dashboard() {
   const endItem = Math.min(pagination.page * pagination.limit, pagination.total);
 
   return (
-    <div className="min-h-screen bg-ivory text-ink flex flex-col">
-      <AdminHeader />
-
-      <main className="flex-1 max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12">
+    <AdminHeader>
+      <main className="max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-10">
         <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-[11px] uppercase tracking-[0.18em] text-soft font-medium mb-2">
@@ -321,6 +319,6 @@ export default function Dashboard() {
           </div>
         </section>
       </main>
-    </div>
+    </AdminHeader>
   );
 }
