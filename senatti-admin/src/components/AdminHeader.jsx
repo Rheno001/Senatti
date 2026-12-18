@@ -1,61 +1,105 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import wordmark from '../assets/wordmark.svg';
 
-export default function AdminHeader() {
+const NAV_ITEMS = [
+  { to: '/', label: 'Waitlist', match: (p) => p === '/' },
+  { to: '/emails', label: 'Waitlist Emails', match: (p) => p.startsWith('/emails') },
+];
+
+export default function AdminHeader({ children }) {
   const { admin, logout } = useAuth();
   const { pathname } = useLocation();
-
-  const isWaitlist = pathname === '/';
-  const isEmails = pathname.startsWith('/emails');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <header className="border-b border-rule bg-ivory">
-      <div className="max-w-6xl mx-auto px-5 sm:px-8 min-h-18 py-3 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Link to="/" className="flex items-center gap-3" aria-label="Senatti Admin">
-            <img src={wordmark} alt="Senatti" className="w-28 sm:w-32 h-auto" />
-            <span className="hidden sm:inline-block h-4 w-px bg-rule" aria-hidden="true" />
-            <span className="hidden sm:inline-block text-[11px] uppercase tracking-[0.18em] text-soft font-medium">
-              Admin
-            </span>
-          </Link>
+    <div className="min-h-screen bg-[#f8f8f7] text-[#141414] flex">
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-          <nav aria-label="Admin sections" className="flex items-center gap-4 sm:gap-6 ml-2">
-            <Link
-              to="/"
-              className={`text-xs uppercase tracking-[0.14em] py-1.5 border-b transition-colors ${
-                isWaitlist
-                  ? 'border-burgundy text-ink font-medium'
-                  : 'border-transparent text-soft hover:text-ink'
-              }`}
-            >
-              Waitlist
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-[#e5e5e5] flex flex-col justify-between transition-transform duration-200 lg:static lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div>
+          <div className="h-16 px-6 border-b border-[#e5e5e5] flex items-center justify-between">
+            <Link to="/" className="flex items-center gap-2.5" onClick={() => setSidebarOpen(false)}>
+              <img src={wordmark} alt="Senatti" className="w-24 h-auto" />
+              <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] font-medium">
+                Admin
+              </span>
             </Link>
-            <Link
-              to="/emails"
-              className={`text-xs uppercase tracking-[0.14em] py-1.5 border-b transition-colors ${
-                isEmails
-                  ? 'border-burgundy text-ink font-medium'
-                  : 'border-transparent text-soft hover:text-ink'
-              }`}
+            <button
+              type="button"
+              className="lg:hidden text-xs text-[#737373] hover:text-[#141414]"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar"
             >
-              Waitlist Emails
-            </Link>
+              ✕
+            </button>
+          </div>
+
+          <nav aria-label="Admin sidebar" className="p-4 space-y-1">
+            <p className="px-3 pb-2 text-[10px] uppercase tracking-[0.16em] text-[#8a8a8a] font-medium">
+              Management
+            </p>
+            {NAV_ITEMS.map((item) => {
+              const active = item.match(pathname);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setSidebarOpen(false)}
+                  className={`flex items-center px-3 py-2.5 text-sm transition-colors ${
+                    active
+                      ? 'bg-[#141414] text-white font-medium'
+                      : 'text-[#525252] hover:bg-[#f2f2f0] hover:text-[#141414]'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
         </div>
 
-        <div className="flex items-center gap-4 ml-auto">
-          <span className="hidden md:inline text-xs text-soft">{admin?.email}</span>
+        <div className="p-4 border-t border-[#e5e5e5] space-y-3">
+          <div className="px-2">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-[#8a8a8a]">Signed in as</p>
+            <p className="text-xs text-[#141414] font-medium truncate mt-0.5">{admin?.email}</p>
+          </div>
           <button
             type="button"
             onClick={logout}
-            className="border border-[#817368] px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-burgundy hover:text-ivory hover:border-burgundy transition-colors cursor-pointer"
+            className="w-full border border-[#d4d4d4] px-3 py-2 text-xs font-medium text-[#141414] hover:bg-[#141414] hover:text-white hover:border-[#141414] transition-colors cursor-pointer"
           >
             Sign out
           </button>
         </div>
+      </aside>
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-16 bg-white border-b border-[#e5e5e5] px-5 sm:px-8 flex items-center justify-between lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="border border-[#d4d4d4] px-3 py-1.5 text-xs font-medium text-[#141414]"
+            aria-label="Open menu"
+          >
+            Menu
+          </button>
+          <img src={wordmark} alt="Senatti" className="w-24 h-auto" />
+        </header>
+
+        <div className="flex-1">{children}</div>
       </div>
-    </header>
+    </div>
   );
 }

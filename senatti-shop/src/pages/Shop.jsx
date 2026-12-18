@@ -193,10 +193,49 @@ function AccountPage({ page }) {
   async function save(event) { event.preventDefault(); try { await updateCustomer(profile); setMessage('Your details have been saved.'); } catch (requestError) { setMessage(requestError.message); } }
   async function logout() { try { await logoutCustomer(); } catch { /* clear local token either way */ } saveCustomerToken(null); navigate(shopHref(), { replace: true }); }
   if (!customer) return <main className="shop-content shop-auth"><p className="eyebrow">Client account</p><h1>Sign in to your account.</h1><Link className="button dark-button" to={shopHref('login')}>Client login</Link></main>;
-  return <main className="shop-content shop-account"><p className="eyebrow">Client account</p><h1>{page === 'orders' ? 'Your orders.' : `Welcome, ${customer.firstName}.`}</h1>
-    <nav className="shop-account-nav"><Link to={shopHref('account')}>Details</Link><Link to={shopHref('account/orders')}>Orders</Link><button className="shop-text-button" onClick={logout}>Sign out</button></nav>
-    {page === 'orders' ? <div className="shop-orders">{orders.length ? orders.map((order) => <article key={order.id}><div><strong>{order.orderNumber}</strong><p>{order.status}</p></div><Money amount={order.totalMinor} currency={order.currency} /></article>) : <p>Your orders will appear here.</p>}</div> : <form className="shop-form" onSubmit={save}>{Object.entries({ firstName: 'First name', lastName: 'Last name', phone: 'Phone' }).map(([key,label]) => <label className="shop-field" key={key}>{label}<input value={profile[key]} onChange={(event) => setProfile((value) => ({ ...value, [key]: event.target.value }))} /></label>)}<p className="shop-muted">{customer.email}</p><Notice>{message}</Notice><button className="button dark-button">Save details</button></form>}
-  </main>;
+  return (
+    <main className="shop-dashboard">
+      <aside className="shop-sidebar" aria-label="Customer account navigation">
+        <div className="shop-sidebar-head">
+          <p className="eyebrow">Client account</p>
+          <strong>{customer.firstName} {customer.lastName}</strong>
+          <span>{customer.email}</span>
+        </div>
+        <nav className="shop-sidebar-nav">
+          <Link to={shopHref('account')} className={page === 'account' ? 'is-active' : ''}>Account details</Link>
+          <Link to={shopHref('account/orders')} className={page === 'orders' ? 'is-active' : ''}>Past orders</Link>
+          <Link to={shopHref()}>Collection</Link>
+        </nav>
+        <button type="button" className="shop-sidebar-signout" onClick={logout}>Sign out</button>
+      </aside>
+      <section className="shop-dashboard-main">
+        <p className="eyebrow">{page === 'orders' ? 'Order history' : 'Profile'}</p>
+        <h1>{page === 'orders' ? 'Your orders.' : `Welcome, ${customer.firstName}.`}</h1>
+        {page === 'orders' ? (
+          <div className="shop-orders">
+            {orders.length ? orders.map((order) => (
+              <article key={order.id}>
+                <div>
+                  <strong>{order.orderNumber}</strong>
+                  <p>{order.status}</p>
+                </div>
+                <Money amount={order.totalMinor} currency={order.currency} />
+              </article>
+            )) : <p>Your orders will appear here.</p>}
+          </div>
+        ) : (
+          <form className="shop-form" onSubmit={save}>
+            {Object.entries({ firstName: 'First name', lastName: 'Last name', phone: 'Phone' }).map(([key, label]) => (
+              <label className="shop-field" key={key}>{label}<input value={profile[key]} onChange={(event) => setProfile((value) => ({ ...value, [key]: event.target.value }))} /></label>
+            ))}
+            <p className="shop-muted">{customer.email}</p>
+            <Notice>{message}</Notice>
+            <button className="button dark-button">Save details</button>
+          </form>
+        )}
+      </section>
+    </main>
+  );
 }
 
 function PaymentCallbackPage() {
