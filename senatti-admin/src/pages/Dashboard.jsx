@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { fetchWaitlistSubscribers } from '../services/adminApi';
+import { fetchWaitlistSubscribers, inviteWaitlistSubscriber } from '../services/adminApi';
 import AdminHeader from '../components/AdminHeader';
 
 const PAGE_SIZE = 15;
@@ -45,6 +45,9 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [invitingId, setInvitingId] = useState('');
+  const [inviteLinks, setInviteLinks] = useState({});
+  const [inviteErrors, setInviteErrors] = useState({});
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -99,6 +102,20 @@ export default function Dashboard() {
       active = false;
     };
   }, [page, debouncedSearch, clearSession]);
+
+  const sendInvite = async (subscriberId) => {
+    setInvitingId(subscriberId);
+    setInviteErrors((current) => ({ ...current, [subscriberId]: '' }));
+    try {
+      const response = await inviteWaitlistSubscriber(subscriberId);
+      setInviteLinks((current) => ({ ...current, [subscriberId]: response.data?.developmentInviteUrl || '' }));
+    } catch (requestError) {
+      if (requestError.status === 401 || requestError.status === 403) clearSession();
+      setInviteErrors((current) => ({ ...current, [subscriberId]: requestError.message }));
+    } finally {
+      setInvitingId('');
+    }
+  };
 
   const startItem = pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
   const endItem = Math.min(pagination.page * pagination.limit, pagination.total);
@@ -227,11 +244,11 @@ export default function Dashboard() {
                       <td className="py-3.5 px-5 sm:px-6 text-soft break-all">{sub.email}</td>
                       <td className="py-3.5 px-5 sm:px-6">
                         {sub.isEligible ? (
-                          <span className="inline-block text-[11px] uppercase tracking-[0.1em] px-2 py-0.5 bg-[#eef5ef] text-[#2d5a3a] border border-[#bfd8c5]">
+                          <span className="inline-block text-[11px] uppercase tracking-widest px-2 py-0.5 bg-[#eef5ef] text-[#2d5a3a] border border-[#bfd8c5]">
                             Eligible
                           </span>
                         ) : (
-                          <span className="inline-block text-[11px] uppercase tracking-[0.1em] px-2 py-0.5 bg-[#f7eeee] text-[#7a2d2d] border border-[#dfc1c1]">
+                          <span className="inline-block text-[11px] uppercase tracking-widest px-2 py-0.5 bg-[#f7eeee] text-[#7a2d2d] border border-[#dfc1c1]">
                             {sub.status === 'unsubscribed' ? 'Unsubscribed' : 'Bounced'}
                           </span>
                         )}
@@ -241,15 +258,29 @@ export default function Dashboard() {
                       </td>
                       <td className="py-3.5 px-5 sm:px-6 text-right whitespace-nowrap">
                         {sub.isEligible ? (
-                          <Link
-                            to={`/emails?recipientId=${sub.id}`}
-                            className="text-xs underline underline-offset-4 text-burgundy hover:text-ink"
-                          >
-                            Send email
-                          </Link>
+                          <div className="flex justify-end gap-3">
+                            <Link
+                              to={`/emails?recipientId=${sub.id}`}
+                              className="text-xs underline underline-offset-4 text-burgundy hover:text-ink"
+                            >
+                              Send email
+                            </Link>
+                            {!sub.convertedAt && (
+                              <button
+                                type="button"
+                                disabled={invitingId === sub.id}
+                                onClick={() => sendInvite(sub.id)}
+                                className="text-xs underline underline-offset-4 text-burgundy hover:text-ink disabled:opacity-50"
+                              >
+                                {invitingId === sub.id ? 'Inviting…' : 'Invite to shop'}
+                              </button>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-xs text-soft">—</span>
                         )}
+                        {inviteErrors[sub.id] && <p role="alert" className="mt-1 text-[11px] text-[#7a2d2d]">{inviteErrors[sub.id]}</p>}
+                        {inviteLinks[sub.id] && <a className="mt-1 block text-[11px] underline" href={inviteLinks[sub.id]} target="_blank" rel="noreferrer">Open invitation link</a>}
                       </td>
                     </tr>
                   ))

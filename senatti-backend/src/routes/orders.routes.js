@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import requireCustomerAuth from '../middleware/requireCustomerAuth.js';
+import optionalCustomerAuth from '../middleware/optionalCustomerAuth.js';
 import {
   cancel,
   checkout,
@@ -11,11 +12,11 @@ import {
 
 const router = Router();
 
-router.post('/checkout/quote', requireCustomerAuth, quote);
-router.post('/checkout', requireCustomerAuth, checkout);
+router.post('/checkout/quote', optionalCustomerAuth, quote);
+router.post('/checkout', optionalCustomerAuth, checkout);
 router.get('/orders', requireCustomerAuth, list);
-router.get('/orders/:id', requireCustomerAuth, detail);
-router.post('/orders/:id/verify-payment', requireCustomerAuth, verify);
-router.post('/orders/:id/cancel', requireCustomerAuth, cancel);
+router.get('/orders/:id', optionalCustomerAuth, detail);
+router.post('/orders/:id/verify-payment', optionalCustomerAuth, verify);
+router.post('/orders/:id/cancel', optionalCustomerAuth, cancel);
 
 export default router;

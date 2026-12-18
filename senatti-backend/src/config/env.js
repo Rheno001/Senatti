@@ -9,6 +9,14 @@ const envSchema = z.object({
     .default('5000')
     .transform((val) => parseInt(val, 10)),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  SHOP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  CORS_ALLOWED_ORIGINS: z.string().optional().default(''),
+  COOKIE_DOMAIN: z.string().optional().default(''),
+  EMAIL_ALLOWED_RECIPIENTS: z.string().optional().default(''),
+  SHOP_BASE_PATH: z.string().default('/shop'),
   DATABASE_URL: z.string().optional().default(''),
   RESEND_API_KEY: z.string().optional().default(''),
   RESEND_FROM_EMAIL: z.string().optional().default(''),

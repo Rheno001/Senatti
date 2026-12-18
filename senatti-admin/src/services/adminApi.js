@@ -74,6 +74,10 @@ export async function fetchWaitlistSubscribers({
   return request(`/admin/waitlist?${params.toString()}`, { method: 'GET' });
 }
 
+export async function inviteWaitlistSubscriber(subscriberId) {
+  return request(`/admin/waitlist/${encodeURIComponent(subscriberId)}/invite`, { method: 'POST' });
+}
+
 export async function previewCampaignEmail({ subject, message, sampleSubscriberId }) {
   return request('/admin/campaigns/preview', {
     method: 'POST',

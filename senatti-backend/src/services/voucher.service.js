@@ -430,6 +430,7 @@ export async function redeemVoucherForOrderInTx(
       idempotencyKey: `order:${orderId}`,
       note: `Applied to order ${orderNumber}`,
       customerId,
+      guestEmail: customerId ? null : customerEmail,
       orderId,
     })
     .returning();

@@ -57,6 +57,13 @@
       "when": 1797191973756,
       "tag": "0007_restore_voucher_issuer_constraint",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797506260483,
+      "tag": "0008_wealthy_moira_mactaggert",
+      "breakpoints": true
     }
   ]
 }

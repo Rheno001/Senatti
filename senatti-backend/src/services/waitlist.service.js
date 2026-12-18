@@ -1,8 +1,10 @@
 import { and, count, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm';
 import db from '../config/database.js';
+import env from '../config/env.js';
 import { emailLogs, waitlistSubscribers } from '../../database/schema/index.js';
 import { normalizeEmail } from '../utils/emailValidator.js';
-import { sendWaitlistConfirmationEmail } from './email.service.js';
+import { sendWaitlistConfirmationEmail, sendWaitlistInvitationEmail } from './email.service.js';
+import crypto from 'node:crypto';
 
 /**
  * Escapes SQL LIKE/ILIKE wildcard characters in user-provided search strings.
@@ -195,6 +197,8 @@ export async function listSubscribers({
         status: waitlistSubscribers.status,
         bouncedAt: waitlistSubscribers.bouncedAt,
         createdAt: waitlistSubscribers.createdAt,
+        convertedAt: waitlistSubscribers.convertedAt,
+        inviteExpiresAt: waitlistSubscribers.inviteExpiresAt,
       })
       .from(waitlistSubscribers)
       .where(whereClause)
@@ -210,6 +214,8 @@ export async function listSubscribers({
       status: row.status,
       isEligible: row.status !== 'unsubscribed' && !row.bouncedAt,
       createdAt: row.createdAt,
+      convertedAt: row.convertedAt,
+      inviteExpiresAt: row.inviteExpiresAt,
     }));
 
     return {
@@ -230,4 +236,37 @@ export async function listSubscribers({
     sanitizedError.statusCode = 500;
     throw sanitizedError;
   }
+}
+
+/**
+ * Issues a waitlist invitation to an eligible subscriber, generating a random token and expiry.
+ * The token is stored as a SHA-256 hash, and the invitation email is sent to the subscriber.
+ */
+export async function issueWaitlistInvitation(subscriberId) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const result = await db.transaction(async (tx) => {
+    const [subscriber] = await tx
+      .select()
+      .from(waitlistSubscribers)
+      .where(eq(waitlistSubscribers.id, subscriberId))
+      .for('update');
+    if (!subscriber || subscriber.status === 'unsubscribed' || subscriber.bouncedAt || subscriber.convertedAt) {
+      const error = new Error('Waitlist subscriber is not eligible for an invitation.');
+      error.statusCode = subscriber ? 409 : 404;
+      throw error;
+    }
+    const [updated] = await tx
+      .update(waitlistSubscribers)
+      .set({ inviteTokenHash: tokenHash, inviteExpiresAt: expiresAt })
+      .where(eq(waitlistSubscribers.id, subscriberId))
+      .returning({ id: waitlistSubscribers.id, email: waitlistSubscribers.email, firstName: waitlistSubscribers.firstName });
+    return updated;
+  });
+  const base = env.FRONTEND_URL.replace(/\/+$/, '');
+  const mountPath = env.SHOP_BASE_PATH === '/' ? '' : `/${env.SHOP_BASE_PATH.split('/').filter(Boolean).join('/')}`;
+  const inviteUrl = `${base}${mountPath}/signup?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(result.email)}`;
+  const emailResult = await sendWaitlistInvitationEmail({ to: result.email, firstName: result.firstName, inviteUrl });
+  return { subscriber: result, expiresAt, emailSent: Boolean(emailResult.success), inviteUrl };
 }

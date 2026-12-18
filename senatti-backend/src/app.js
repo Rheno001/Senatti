@@ -17,6 +17,7 @@ import adminProductsRouter from './routes/adminProducts.routes.js';
 import cartRouter from './routes/cart.routes.js';
 import ordersRouter from './routes/orders.routes.js';
 import adminOrdersRouter from './routes/adminOrders.routes.js';
+import requireShopEnabled from './middleware/requireShopEnabled.js';
 import errorHandler from './middleware/errorHandler.js';
 import notFoundHandler from './middleware/notFoundHandler.js';
 
@@ -40,7 +41,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-cart-token', 'x-order-token'],
   })
 );
 
@@ -58,12 +59,12 @@ app.use(express.urlencoded({ extended: true, limit: '32kb' }));
 // API Routes
 app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/waitlist', waitlistRouter);
-app.use('/api/v1/auth', customerAuthRouter);
-app.use('/api/v1/customers', customersRouter);
-app.use('/api/v1/products', productsRouter);
+app.use('/api/v1/auth', requireShopEnabled, customerAuthRouter);
+app.use('/api/v1/customers', requireShopEnabled, customersRouter);
+app.use('/api/v1/products', requireShopEnabled, productsRouter);
 app.use('/api/v1/admin/products', adminProductsRouter);
-app.use('/api/v1/cart', cartRouter);
-app.use('/api/v1', ordersRouter);
+app.use('/api/v1/cart', requireShopEnabled, cartRouter);
+app.use('/api/v1', requireShopEnabled, ordersRouter);
 app.use('/api/v1/admin/orders', adminOrdersRouter);
 app.use('/api/v1/admin/auth', adminAuthRouter);
 app.use('/api/v1/admin/waitlist', adminWaitlistRouter);
