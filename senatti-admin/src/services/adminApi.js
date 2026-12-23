@@ -130,3 +130,44 @@ export async function fetchCampaignDetails(campaignId) {
 export async function retryCampaignFailed(campaignId) {
   return request(`/admin/campaigns/${campaignId}/retry`, { method: 'POST' });
 }
+
+export async function fetchAdminProducts() {
+  return request('/admin/products', { method: 'GET' });
+}
+
+export async function createAdminProduct(payload) {
+  return request('/admin/products', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAdminProduct(id, payload) {
+  return request(`/admin/products/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function archiveAdminProduct(id) {
+  return request(`/admin/products/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function addProductVariant(productId, payload) {
+  return request(`/admin/products/${encodeURIComponent(productId)}/variants`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateProductVariant(productId, variantId, payload) {
+  return request(
+    `/admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
+}

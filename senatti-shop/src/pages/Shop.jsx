@@ -60,7 +60,7 @@ function CollectionPage() {
     <section id="pieces" className="shop-products"><div className="shop-section-heading"><p className="eyebrow">Collection 001</p><h2>Becoming</h2></div>
       <Notice error={Boolean(error)}>{error}</Notice><Notice>{loading ? 'Loading the collection…' : !products.length ? 'The collection is being prepared. Please visit again soon.' : ''}</Notice>
       <div className="shop-product-grid">{products.map((product) => <Link className="shop-product-card" key={product.id} to={shopHref(`product/${product.slug}`)}>
-        <div className="shop-product-image">{images[product.slug] ? <img src={images[product.slug]} alt={product.name} /> : <span className="shop-image-monogram">S</span>}</div>
+        <div className="shop-product-image">{(product.imageUrl || images[product.slug]) ? <img src={product.imageUrl || images[product.slug]} alt={product.name} /> : <span className="shop-image-monogram">S</span>}</div>
         <div className="shop-product-meta"><div><h3>{product.name}</h3><p>{product.colourName || product.collectionName}</p></div><Money amount={product.priceMinor} currency={product.currency} /></div>
       </Link>)}</div>
     </section>
@@ -90,7 +90,7 @@ function ProductPage() {
   if (error || !product) return <main className="shop-content"><Notice error>{error || 'Piece not found.'}</Notice><Link to={shopHref()}>Return to collection</Link></main>;
   const price = product.variants?.find((item) => item.id === variant)?.priceOverrideMinor ?? product.priceMinor;
   return <main className="shop-content shop-detail">
-    <div className="shop-detail-image">{images[product.slug] ? <img src={images[product.slug]} alt={product.name} /> : <span className="shop-image-monogram">S</span>}</div>
+    <div className="shop-detail-image">{(product.imageUrl || images[product.slug]) ? <img src={product.imageUrl || images[product.slug]} alt={product.name} /> : <span className="shop-image-monogram">S</span>}</div>
     <section className="shop-detail-copy"><p className="eyebrow">{product.collectionName}</p><h1>{product.name}</h1><p className="shop-detail-price"><Money amount={price} currency={product.currency} /></p><p>{product.story || 'A considered piece from the Senatti collection, thoughtfully made with lasting intention.'}</p>
       {product.variants?.length ? <label className="shop-field">Select size<select value={variant} onChange={(event) => setVariant(event.target.value)}><option value="">Choose a size</option>{product.variants.filter((item) => item.isActive && item.stockQty > item.reservedQty).map((item) => <option key={item.id} value={item.id}>{item.size} ({item.stockQty - item.reservedQty} left)</option>)}</select></label> : <Notice>Availability details are coming soon.</Notice>}
       <button className="button dark-button" type="button" disabled={busy || !variant} onClick={addToBag}>{busy ? 'Adding…' : 'Add to bag'}</button><Notice>{message}</Notice><Link className="shop-back-link" to={shopHref()}>← Back to collection</Link>

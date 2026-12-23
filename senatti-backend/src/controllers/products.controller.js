@@ -16,6 +16,16 @@ const product = z.object({
     .trim()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
+  imageUrl: z
+    .string()
+    .trim()
+    .max(2_500_000)
+    .refine(
+      (val) => !val || /^https?:\/\/\S+$/i.test(val) || /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(val),
+      'Image must be a valid http(s) URL or PNG/JPEG/WEBP image'
+    )
+    .optional()
+    .or(z.literal('')),
   priceMinor: z.number().int().min(0),
   currency: z.string().length(3).default("NGN"),
   story: z.string().max(10000).optional(),
