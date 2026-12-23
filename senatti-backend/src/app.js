@@ -48,7 +48,7 @@ app.use(
 // Body parsing middleware (preserve rawBody for Resend webhook signature verification)
 app.use(
   express.json({
-    limit: '256kb',
+    limit: '3mb',
     verify: (req, res, buf) => {
       req.rawBody = buf;
     },
