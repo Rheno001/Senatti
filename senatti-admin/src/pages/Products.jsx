@@ -97,15 +97,25 @@ export default function Products() {
       setAlert({ type: 'error', message: 'Please upload a PNG, JPEG, or WEBP image.' });
       return;
     }
-    if (file.size > 1_500_000) {
-      setAlert({ type: 'error', message: 'Image must be smaller than 1.5 MB.' });
+    if (file.size > 5_000_000) {
+      setAlert({ type: 'error', message: 'Image must be smaller than 5 MB.' });
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-      }
+      if (typeof reader.result !== 'string') return;
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 960;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setImageUrl(canvas.toDataURL('image/webp', 0.82));
+      };
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   }
