@@ -85,9 +85,12 @@ async function findAuthorizedOrder(req) {
 }
 
 async function loadActiveCartLines(req, executor = db) {
-  const cart = req.customer
+  let cart = req.customer
     ? (await executor.select().from(carts).where(and(eq(carts.customerId, req.customer.id), eq(carts.status, 'active'))).limit(1))[0]
     : await findGuestCart(req, executor);
+  if (!cart && req.customer) {
+    cart = await findGuestCart(req, executor);
+  }
   if (!cart) {
     throw fail('Active cart not found.', 404);
   }
