@@ -7,6 +7,8 @@ const NAV_ITEMS = [
   { to: '/', label: 'Waitlist', match: (p) => p === '/' },
   { to: '/emails', label: 'Waitlist Emails', match: (p) => p.startsWith('/emails') },
   { to: '/products', label: 'Shop Products', match: (p) => p.startsWith('/products') },
+  { to: '/orders', label: 'Orders', match: (p) => p.startsWith('/orders') },
+  { to: '/vouchers', label: 'Vouchers', match: (p) => p.startsWith('/vouchers') },
 ];
 
 export default function AdminHeader({ children }) {

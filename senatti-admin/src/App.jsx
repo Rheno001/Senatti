@@ -4,6 +4,8 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Campaigns from './pages/Campaigns';
 import Products from './pages/Products';
+import Orders from './pages/Orders';
+import Vouchers from './pages/Vouchers';
 
 function ProtectedRoute({ children }) {
   const { admin, checking } = useAuth();
@@ -50,6 +52,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <Products />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <ProtectedRoute>
+                <Orders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vouchers"
+            element={
+              <ProtectedRoute>
+                <Vouchers />
               </ProtectedRoute>
             }
           />

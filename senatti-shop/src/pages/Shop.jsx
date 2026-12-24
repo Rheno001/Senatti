@@ -21,6 +21,8 @@ import {
   updateCustomer,
   verifyPayment,
   logoutCustomer,
+  forgotPassword,
+  resetPassword,
 } from '../services/api';
 import { useShopCart } from '../components/ShopCartProvider';
 import ShopShell, { Money } from '../components/ShopShell';
@@ -144,8 +146,95 @@ function AuthPage({ signup = false }) {
       {signup && <label className="shop-field">Phone (optional)<input name="phone" autoComplete="tel" value={values.phone} onChange={update} /></label>}
       <label className="shop-field">Password<input name="password" type="password" minLength={12} autoComplete={signup ? 'new-password' : 'current-password'} required value={values.password} onChange={update} /></label>
       <Notice error>{error}</Notice><button className="button dark-button" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button>
-    </form><p className="shop-auth-alt">{signup ? 'Already have an account?' : 'New to Senatti?'} <Link to={shopHref(signup ? 'login' : 'signup')}>{signup ? 'Sign in' : 'Create an account'}</Link></p>
+    </form>
+    {!signup && <p className="shop-auth-alt"><Link to={shopHref('forgot-password')}>Forgot password?</Link></p>}
+    <p className="shop-auth-alt">{signup ? 'Already have an account?' : 'New to Senatti?'} <Link to={shopHref(signup ? 'login' : 'signup')}>{signup ? 'Sign in' : 'Create an account'}</Link></p>
   </main>;
+}
+
+function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const res = await forgotPassword({ email: email.trim().toLowerCase() });
+      setMessage(res?.message || 'If the account exists, reset instructions have been sent.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="shop-content shop-auth">
+      <p className="eyebrow">Senatti client account</p>
+      <h1>Reset your password.</h1>
+      <p>Enter your email address and we will send you instructions to reset your password.</p>
+      <form className="shop-form" onSubmit={submit}>
+        <label className="shop-field">
+          Email
+          <input name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <Notice error>{error}</Notice>
+        <Notice>{message}</Notice>
+        <button className="button dark-button" disabled={busy}>{busy ? 'Sending…' : 'Send reset instructions'}</button>
+      </form>
+      <p className="shop-auth-alt">Remembered your password? <Link to={shopHref('login')}>Sign in</Link></p>
+    </main>
+  );
+}
+
+function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const [token, setToken] = useState(search.get('token') || '');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const res = await resetPassword({ token: token.trim(), password });
+      setMessage(res?.message || 'Password reset successfully.');
+      setTimeout(() => navigate(shopHref('login'), { replace: true }), 1500);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="shop-content shop-auth">
+      <p className="eyebrow">Senatti client account</p>
+      <h1>Choose a new password.</h1>
+      <form className="shop-form" onSubmit={submit}>
+        {!search.get('token') && (
+          <label className="shop-field">
+            Reset token
+            <input name="token" required value={token} onChange={(e) => setToken(e.target.value)} />
+          </label>
+        )}
+        <label className="shop-field">
+          New password
+          <input name="password" type="password" minLength={12} autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <Notice error>{error}</Notice>
+        <Notice>{message}</Notice>
+        <button className="button dark-button" disabled={busy}>{busy ? 'Resetting…' : 'Reset password'}</button>
+      </form>
+      <p className="shop-auth-alt"><Link to={shopHref('login')}>Back to sign in</Link></p>
+    </main>
+  );
 }
 
 function CheckoutPage() {
@@ -287,6 +376,6 @@ function PaymentCallbackPage() {
 }
 
 export default function Shop({ page }) {
-  const pages = { shop: <CollectionPage />, product: <ProductPage />, cart: <CartPage />, checkout: <CheckoutPage />, login: <AuthPage />, signup: <AuthPage signup />, account: <AccountPage page="account" />, orders: <AccountPage page="orders" />, callback: <PaymentCallbackPage /> };
+  const pages = { shop: <CollectionPage />, product: <ProductPage />, cart: <CartPage />, checkout: <CheckoutPage />, login: <AuthPage />, signup: <AuthPage signup />, 'forgot-password': <ForgotPasswordPage />, 'reset-password': <ResetPasswordPage />, account: <AccountPage page="account" />, orders: <AccountPage page="orders" />, callback: <PaymentCallbackPage /> };
   return <ShopShell>{pages[page] || pages.shop}</ShopShell>;
 }

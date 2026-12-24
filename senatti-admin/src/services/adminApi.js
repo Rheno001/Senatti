@@ -171,3 +171,71 @@ export async function updateProductVariant(productId, variantId, payload) {
     }
   );
 }
+
+export async function fetchAdminOrders({ page = 1, limit = 20, status = '' } = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (status) {
+    params.set('status', status);
+  }
+  return request(`/admin/orders?${params.toString()}`, { method: 'GET' });
+}
+
+export async function fetchAdminOrder(id) {
+  return request(`/admin/orders/${encodeURIComponent(id)}`, { method: 'GET' });
+}
+
+export async function updateAdminOrderStatus(id, status) {
+  return request(`/admin/orders/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function refundAdminOrder(id) {
+  return request(`/admin/orders/${encodeURIComponent(id)}/refund`, {
+    method: 'POST',
+  });
+}
+
+export async function fetchAdminVouchers({ page = 1, limit = 20 } = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return request(`/admin/vouchers?${params.toString()}`, { method: 'GET' });
+}
+
+export async function issueAdminVoucher(payload) {
+  return request('/admin/vouchers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function lookupAdminVoucher(code) {
+  return request('/admin/vouchers/lookup', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+}
+
+export async function fetchAdminVoucherDetail(id) {
+  return request(`/admin/vouchers/${encodeURIComponent(id)}`, { method: 'GET' });
+}
+
+export async function redeemAdminVoucher(id, payload) {
+  return request(`/admin/vouchers/${encodeURIComponent(id)}/redeem`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function revokeAdminVoucher(id, reason) {
+  return request(`/admin/vouchers/${encodeURIComponent(id)}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}

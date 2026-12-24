@@ -108,6 +108,8 @@ export const registerCustomer = (payload) => apiRequest('/auth/register', json('
 export const loginCustomer = (payload) => apiRequest('/auth/login', json('POST', payload));
 export const currentCustomer = () => apiRequest('/auth/me');
 export const logoutCustomer = () => apiRequest('/auth/logout', { method: 'POST' });
+export const forgotPassword = (payload) => apiRequest('/auth/forgot-password', json('POST', payload));
+export const resetPassword = (payload) => apiRequest('/auth/reset-password', json('POST', payload));
 export const updateCustomer = (payload) => apiRequest('/customers/me', json('PATCH', payload));
 export const getAddresses = () => apiRequest('/customers/me/addresses');
 export const addAddress = (payload) => apiRequest('/customers/me/addresses', json('POST', payload));
