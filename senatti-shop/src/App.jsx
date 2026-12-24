@@ -13,6 +13,8 @@ export default function App() {
           <Route path="checkout" element={<Shop page="checkout" />} />
           <Route path="login" element={<Shop page="login" />} />
           <Route path="signup" element={<Shop page="signup" />} />
+          <Route path="forgot-password" element={<Shop page="forgot-password" />} />
+          <Route path="reset-password" element={<Shop page="reset-password" />} />
           <Route path="account" element={<Shop page="account" />} />
           <Route path="account/orders" element={<Shop page="orders" />} />
           <Route path="payment/callback" element={<Shop page="callback" />} />
