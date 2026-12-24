@@ -232,6 +232,31 @@
     "/api/v1/admin/orders/{id}/refund": {
       "post": { "tags": ["Admin Orders"], "summary": "Refund order via Paystack", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Refund initiated" } } }
     },
+    "/api/v1/admin/overview": {
+      "get": { "tags": ["Admin Management"], "summary": "Executive overview KPIs, revenue, inventory alerts, and recent orders", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Overview metrics" } } }
+    },
+    "/api/v1/admin/payments": {
+      "get": { "tags": ["Admin Management"], "summary": "List Paystack payment ledger records", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Paginated payments" } } }
+    },
+    "/api/v1/admin/customers": {
+      "get": { "tags": ["Admin Management"], "summary": "List customers with order count and total spent", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Paginated customers" } } }
+    },
+    "/api/v1/admin/customers/{id}": {
+      "get": { "tags": ["Admin Management"], "summary": "Get customer profile, addresses, and order history", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Customer detail" } } }
+    },
+    "/api/v1/admin/customers/{id}/status": {
+      "patch": { "tags": ["Admin Management"], "summary": "Activate or suspend customer account", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" } } }
+    },
+    "/api/v1/admin/email-logs": {
+      "get": { "tags": ["Admin Management"], "summary": "List transactional & campaign email delivery logs", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Paginated email logs" } } }
+    },
+    "/api/v1/admin/admins": {
+      "get": { "tags": ["Admin Management"], "summary": "List admin team accounts", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "200": { "description": "Admin users" } } },
+      "post": { "tags": ["Admin Management"], "summary": "Create a new admin user", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "responses": { "201": { "description": "Admin created" } } }
+    },
+    "/api/v1/admin/admins/{id}": {
+      "patch": { "tags": ["Admin Management"], "summary": "Update admin active status or name", "security": [{ "adminCookie": [] }, { "adminBearer": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Updated" } } }
+    },
     "/api/v1/webhooks/resend": {
       "post": { "tags": ["Webhooks"], "summary": "Resend delivery/bounce webhook (Svix signature)", "responses": { "200": { "description": "Processed" } } }
     },

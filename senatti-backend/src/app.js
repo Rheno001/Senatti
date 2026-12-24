@@ -9,6 +9,7 @@ import adminWaitlistRouter from './routes/adminWaitlist.routes.js';
 import adminAuthRouter from './routes/adminAuth.routes.js';
 import adminCampaignsRouter from './routes/adminCampaigns.routes.js';
 import adminVouchersRouter from './routes/adminVouchers.routes.js';
+import adminManagementRouter from './routes/adminManagement.routes.js';
 import webhooksRouter from './routes/webhooks.routes.js';
 import customerAuthRouter from './routes/customerAuth.routes.js';
 import customersRouter from './routes/customers.routes.js';
@@ -70,6 +71,7 @@ app.use('/api/v1/admin/auth', adminAuthRouter);
 app.use('/api/v1/admin/waitlist', adminWaitlistRouter);
 app.use('/api/v1/admin/campaigns', adminCampaignsRouter);
 app.use('/api/v1/admin/vouchers', adminVouchersRouter);
+app.use('/api/v1/admin', adminManagementRouter);
 app.use('/api/v1/webhooks', webhooksRouter);
 
 // 404 Handler for unmatched routes

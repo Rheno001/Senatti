@@ -1,11 +1,14 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './pages/Login';
+import Overview from './pages/Overview';
+import Orders from './pages/Orders';
+import Products from './pages/Products';
+import Vouchers from './pages/Vouchers';
+import Customers from './pages/Customers';
 import Dashboard from './pages/Dashboard';
 import Campaigns from './pages/Campaigns';
-import Products from './pages/Products';
-import Orders from './pages/Orders';
-import Vouchers from './pages/Vouchers';
+import Records from './pages/Records';
 
 function ProtectedRoute({ children }) {
   const { admin, checking } = useAuth();
@@ -35,6 +38,46 @@ export default function App() {
             path="/"
             element={
               <ProtectedRoute>
+                <Overview />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders"
+            element={
+              <ProtectedRoute>
+                <Orders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/products"
+            element={
+              <ProtectedRoute>
+                <Products />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vouchers"
+            element={
+              <ProtectedRoute>
+                <Vouchers />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/customers"
+            element={
+              <ProtectedRoute>
+                <Customers />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/waitlist"
+            element={
+              <ProtectedRoute>
                 <Dashboard />
               </ProtectedRoute>
             }
@@ -48,10 +91,10 @@ export default function App() {
             }
           />
           <Route
-            path="/products"
+            path="/records"
             element={
               <ProtectedRoute>
-                <Products />
+                <Records />
               </ProtectedRoute>
             }
           />

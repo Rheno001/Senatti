@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, count, desc, eq, gt, ilike, or } from 'drizzle-orm';
 import db from '../config/database.js';
 import env from '../config/env.js';
 import {
@@ -12,6 +12,7 @@ import {
   payments,
   productVariants,
   products,
+  vouchers,
 } from '../../database/schema/index.js';
 import { initializePaystack, refundPaystack, verifyPaystack } from '../services/paystack.service.js';
 import { previewVoucherForOrder, redeemVoucherForOrderInTx } from '../services/voucher.service.js';
@@ -556,8 +557,79 @@ export async function cancel(req, res, next) {
 
 export async function adminList(req, res, next) {
   try {
-    const rows = await db.select().from(orders).orderBy(desc(orders.createdAt));
-    return res.json({ status: 'success', data: rows });
+    const page = Math.max(1, parseInt(String(req.query?.page || '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query?.limit || '20'), 10) || 20));
+    const offset = (page - 1) * limit;
+    const status = typeof req.query?.status === 'string' && req.query.status.trim() ? req.query.status.trim() : '';
+    const search = typeof req.query?.search === 'string' && req.query.search.trim() ? req.query.search.trim() : '';
+
+    const filters = [];
+    if (status) filters.push(eq(orders.status, status));
+    if (search) {
+      const pattern = `%${search}%`;
+      filters.push(
+        or(
+          ilike(orders.orderNumber, pattern),
+          ilike(orders.guestEmail, pattern),
+          ilike(customers.email, pattern),
+          ilike(customers.firstName, pattern),
+          ilike(customers.lastName, pattern)
+        )
+      );
+    }
+    const where = filters.length ? and(...filters) : undefined;
+
+    const totalQuery = db
+      .select({ total: count() })
+      .from(orders)
+      .leftJoin(customers, eq(orders.customerId, customers.id));
+
+    const rowsQuery = db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        customerId: orders.customerId,
+        guestEmail: orders.guestEmail,
+        status: orders.status,
+        currency: orders.currency,
+        subtotalMinor: orders.subtotalMinor,
+        shippingMinor: orders.shippingMinor,
+        voucherDiscountMinor: orders.voucherDiscountMinor,
+        totalMinor: orders.totalMinor,
+        voucherId: orders.voucherId,
+        paidAt: orders.paidAt,
+        createdAt: orders.createdAt,
+        updatedAt: orders.updatedAt,
+        customerEmail: customers.email,
+        customerFirstName: customers.firstName,
+        customerLastName: customers.lastName,
+        paymentStatus: payments.status,
+        paymentReference: payments.providerReference,
+      })
+      .from(orders)
+      .leftJoin(customers, eq(orders.customerId, customers.id))
+      .leftJoin(payments, eq(payments.orderId, orders.id))
+      .orderBy(desc(orders.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const [{ total }] = where ? await totalQuery.where(where) : await totalQuery;
+    const rows = where ? await rowsQuery.where(where) : await rowsQuery;
+    const totalCount = Number(total) || 0;
+    const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / limit);
+
+    return res.json({
+      status: 'success',
+      data: rows,
+      pagination: {
+        page,
+        limit,
+        total: totalCount,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    });
   } catch (err) {
     return next(err);
   }
@@ -573,13 +645,46 @@ export async function adminDetail(req, res, next) {
     if (!order) {
       return res.status(404).json({ status: 'error', message: 'Order not found.' });
     }
-    const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-    const [payment] = await db
-      .select()
-      .from(payments)
-      .where(eq(payments.orderId, order.id))
-      .limit(1);
-    return res.json({ status: 'success', data: { order, items, payment: payment || null } });
+    const [items, [payment], customerRow, voucherRow] = await Promise.all([
+      db.select().from(orderItems).where(eq(orderItems.orderId, order.id)),
+      db.select().from(payments).where(eq(payments.orderId, order.id)).limit(1),
+      order.customerId
+        ? db
+            .select({
+              id: customers.id,
+              firstName: customers.firstName,
+              lastName: customers.lastName,
+              email: customers.email,
+              phone: customers.phone,
+            })
+            .from(customers)
+            .where(eq(customers.id, order.customerId))
+            .limit(1)
+        : Promise.resolve([]),
+      order.voucherId
+        ? db
+            .select({
+              id: vouchers.id,
+              codeLastFour: vouchers.codeLastFour,
+              currency: vouchers.currency,
+              status: vouchers.status,
+            })
+            .from(vouchers)
+            .where(eq(vouchers.id, order.voucherId))
+            .limit(1)
+        : Promise.resolve([]),
+    ]);
+
+    return res.json({
+      status: 'success',
+      data: {
+        order,
+        items,
+        payment: payment || null,
+        customer: customerRow[0] || null,
+        voucher: voucherRow[0] || null,
+      },
+    });
   } catch (err) {
     return next(err);
   }

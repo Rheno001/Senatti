@@ -9,6 +9,30 @@ const NAV_ITEMS = [
   { to: '/products', label: 'Shop Products', match: (p) => p.startsWith('/products') },
   { to: '/orders', label: 'Orders', match: (p) => p.startsWith('/orders') },
   { to: '/vouchers', label: 'Vouchers', match: (p) => p.startsWith('/vouchers') },
+const NAV_SECTIONS = [
+  {
+    title: 'Overview',
+    items: [
+      { to: '/', label: 'Dashboard', match: (p) => p === '/' },
+    ],
+  },
+  {
+    title: 'Commerce',
+    items: [
+      { to: '/orders', label: 'Orders & Payments', match: (p) => p.startsWith('/orders') },
+      { to: '/products', label: 'Products & Stock', match: (p) => p.startsWith('/products') },
+      { to: '/vouchers', label: 'Vouchers & Ledger', match: (p) => p.startsWith('/vouchers') },
+      { to: '/customers', label: 'Customers', match: (p) => p.startsWith('/customers') },
+    ],
+  },
+  {
+    title: 'Audience & System',
+    items: [
+      { to: '/waitlist', label: 'Waitlist', match: (p) => p.startsWith('/waitlist') },
+      { to: '/emails', label: 'Email Campaigns', match: (p) => p.startsWith('/emails') },
+      { to: '/records', label: 'Records & Team', match: (p) => p.startsWith('/records') },
+    ],
+  },
 ];
 
 export default function AdminHeader({ children }) {
@@ -49,27 +73,31 @@ export default function AdminHeader({ children }) {
             </button>
           </div>
 
-          <nav aria-label="Admin sidebar" className="p-4 space-y-1">
-            <p className="px-3 pb-2 text-[10px] uppercase tracking-[0.16em] text-[#8a8a8a] font-medium">
-              Management
-            </p>
-            {NAV_ITEMS.map((item) => {
-              const active = item.match(pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center px-3 py-2.5 text-sm transition-colors ${
-                    active
-                      ? 'bg-[#141414] text-white font-medium'
-                      : 'text-[#525252] hover:bg-[#f2f2f0] hover:text-[#141414]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+          <nav aria-label="Admin sidebar" className="p-4 space-y-5">
+            {NAV_SECTIONS.map((section) => (
+              <div key={section.title} className="space-y-1">
+                <p className="px-3 pb-1 text-[10px] uppercase tracking-[0.16em] text-[#8a8a8a] font-medium">
+                  {section.title}
+                </p>
+                {section.items.map((item) => {
+                  const active = item.match(pathname);
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setSidebarOpen(false)}
+                      className={`flex items-center px-3 py-2 text-sm transition-colors ${
+                        active
+                          ? 'bg-[#141414] text-white font-medium'
+                          : 'text-[#525252] hover:bg-[#f2f2f0] hover:text-[#141414]'
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
