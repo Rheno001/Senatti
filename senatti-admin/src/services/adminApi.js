@@ -58,6 +58,7 @@ export async function fetchWaitlistSubscribers({
   page = 1,
   limit = 15,
   search = '',
+  status = '',
   eligibleOnly = false,
 } = {}) {
   const params = new URLSearchParams({
@@ -66,6 +67,9 @@ export async function fetchWaitlistSubscribers({
   });
   if (search.trim()) {
     params.set('search', search.trim());
+  }
+  if (status) {
+    params.set('status', status);
   }
   if (eligibleOnly) {
     params.set('eligibleOnly', 'true');
@@ -170,4 +174,123 @@ export async function updateProductVariant(productId, variantId, payload) {
       body: JSON.stringify(payload),
     }
   );
+}
+
+export async function fetchAdminOverview() {
+  return request('/admin/overview', { method: 'GET' });
+}
+
+export async function fetchAdminOrders({ page = 1, limit = 20, status = '', search = '' } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  if (search.trim()) params.set('search', search.trim());
+  return request(`/admin/orders?${params.toString()}`, { method: 'GET' });
+}
+
+export async function fetchAdminOrderDetail(orderId) {
+  return request(`/admin/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
+}
+
+export async function updateAdminOrderStatus(orderId, status) {
+  return request(`/admin/orders/${encodeURIComponent(orderId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function refundAdminOrder(orderId) {
+  return request(`/admin/orders/${encodeURIComponent(orderId)}/refund`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+}
+
+export async function fetchAdminPayments({ page = 1, limit = 20, status = '', search = '' } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  if (search.trim()) params.set('search', search.trim());
+  return request(`/admin/payments?${params.toString()}`, { method: 'GET' });
+}
+
+export async function fetchAdminVouchers({ page = 1, limit = 20, status = '', search = '' } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  if (search.trim()) params.set('search', search.trim());
+  return request(`/admin/vouchers?${params.toString()}`, { method: 'GET' });
+}
+
+export async function issueAdminVoucher(payload) {
+  return request('/admin/vouchers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function lookupAdminVoucher(code) {
+  return request('/admin/vouchers/lookup', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  });
+}
+
+export async function fetchAdminVoucherDetail(voucherId) {
+  return request(`/admin/vouchers/${encodeURIComponent(voucherId)}`, { method: 'GET' });
+}
+
+export async function redeemAdminVoucher(voucherId, payload) {
+  return request(`/admin/vouchers/${encodeURIComponent(voucherId)}/redeem`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function revokeAdminVoucher(voucherId, reason) {
+  return request(`/admin/vouchers/${encodeURIComponent(voucherId)}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export async function fetchAdminCustomers({ page = 1, limit = 20, search = '', isActive = '' } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (search.trim()) params.set('search', search.trim());
+  if (isActive !== '') params.set('isActive', String(isActive));
+  return request(`/admin/customers?${params.toString()}`, { method: 'GET' });
+}
+
+export async function fetchAdminCustomerDetail(customerId) {
+  return request(`/admin/customers/${encodeURIComponent(customerId)}`, { method: 'GET' });
+}
+
+export async function updateAdminCustomerStatus(customerId, isActive) {
+  return request(`/admin/customers/${encodeURIComponent(customerId)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function fetchAdminEmailLogs({ page = 1, limit = 25, status = '', emailType = '', search = '' } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  if (emailType) params.set('emailType', emailType);
+  if (search.trim()) params.set('search', search.trim());
+  return request(`/admin/email-logs?${params.toString()}`, { method: 'GET' });
+}
+
+export async function fetchAdminUsers() {
+  return request('/admin/admins', { method: 'GET' });
+}
+
+export async function createAdminUser(payload) {
+  return request('/admin/admins', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAdminUser(adminId, payload) {
+  return request(`/admin/admins/${encodeURIComponent(adminId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
 }

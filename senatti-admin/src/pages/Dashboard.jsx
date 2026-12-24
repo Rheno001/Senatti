@@ -29,6 +29,7 @@ export default function Dashboard() {
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
 
   const [totalSignups, setTotalSignups] = useState(0);
@@ -69,6 +70,7 @@ export default function Dashboard() {
           page,
           limit: PAGE_SIZE,
           search: debouncedSearch,
+          status: statusFilter,
         });
 
         if (!active) return;
@@ -101,7 +103,33 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [page, debouncedSearch, clearSession]);
+  }, [page, debouncedSearch, statusFilter, clearSession]);
+
+  const exportCsv = () => {
+    const header = ['First Name', 'Last Name', 'Email', 'Status', 'Eligible', 'Signed Up'];
+    const lines = [
+      header.join(','),
+      ...subscribers.map((s) =>
+        [
+          s.firstName || '',
+          s.lastName || '',
+          s.email || '',
+          s.status || '',
+          s.isEligible ? 'yes' : 'no',
+          s.createdAt || '',
+        ]
+          .map((v) => `"${String(v).replaceAll('"', '""')}"`)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `senatti-waitlist-page-${page}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const sendInvite = async (subscriberId) => {
     setInvitingId(subscriberId);
@@ -172,7 +200,21 @@ export default function Dashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-80">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Filter by status"
+                className="h-10 px-3 bg-transparent border border-[#a89c90] text-sm text-ink"
+              >
+                <option value="">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="unsubscribed">Unsubscribed</option>
+              </select>
               <label htmlFor="subscriber-search" className="sr-only">
                 Search by name or email
               </label>
@@ -182,7 +224,7 @@ export default function Dashboard() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by name or email..."
-                className="w-full h-10 px-3 bg-transparent border border-[#a89c90] text-sm text-ink focus:outline-2 focus:outline-gold focus:outline-offset-2"
+                className="w-full sm:w-64 h-10 px-3 bg-transparent border border-[#a89c90] text-sm text-ink focus:outline-2 focus:outline-gold focus:outline-offset-2"
               />
               {searchInput && (
                 <button
@@ -193,6 +235,14 @@ export default function Dashboard() {
                   Clear
                 </button>
               )}
+              <button
+                type="button"
+                onClick={exportCsv}
+                disabled={subscribers.length === 0}
+                className="h-10 px-3 border border-rule text-xs text-ink hover:border-ink disabled:opacity-40 transition-colors cursor-pointer"
+              >
+                Export CSV
+              </button>
             </div>
           </div>
 
