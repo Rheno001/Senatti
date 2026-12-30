@@ -12,6 +12,7 @@ export default function WaitlistPopup() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -22,6 +23,16 @@ export default function WaitlistPopup() {
   const emailRef = useRef(null);
 
   const isWaitlistPage = pathname === '/waitlist';
+
+  useEffect(() => {
+    function handleOpenEvent() {
+      setSubmitted(false);
+      setFeedback(null);
+      setOpen(true);
+    }
+    window.addEventListener('senatti:open-waitlist', handleOpenEvent);
+    return () => window.removeEventListener('senatti:open-waitlist', handleOpenEvent);
+  }, []);
 
   useEffect(() => {
     if (isWaitlistPage) {
@@ -107,6 +118,11 @@ export default function WaitlistPopup() {
     }
     emailRef.current?.setCustomValidity('');
 
+    if (!consent) {
+      setFeedback({ type: 'error', message: 'Please confirm your consent to join the waitlist.' });
+      return;
+    }
+
     setLoading(true);
     setFeedback(null);
 
@@ -115,7 +131,7 @@ export default function WaitlistPopup() {
       lastName: trimmedLast,
       email: trimmedEmail,
       source: 'waitlist-popup',
-      marketingConsent: false,
+      marketingConsent: true,
     });
 
     setLoading(false);
@@ -256,6 +272,21 @@ export default function WaitlistPopup() {
                 </p>
               )}
 
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.85rem', lineHeight: 1.4, marginTop: '0.75rem' }}>
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  required
+                  disabled={loading}
+                  style={{ width: 'auto', marginTop: '0.2rem' }}
+                />
+                <span>
+                  I agree to receive BECOMING preview and ordering updates in accordance with the{' '}
+                  {import.meta.env.DEV ? <Link to="/pages/waitlist-privacy" onClick={() => dismissPopup()}>Waitlist Privacy Notice</Link> : 'Waitlist Privacy Notice'}.
+                </span>
+              </label>
+
               <button
                 type="submit"
                 className="button dark-button waitlist-modal-submit"
@@ -267,9 +298,6 @@ export default function WaitlistPopup() {
             </form>
 
             <div className="waitlist-modal-footer">
-              <Link to="/waitlist" className="text-link" onClick={handleDismiss}>
-                Choose a piece of interest
-              </Link>
               <button
                 type="button"
                 className="waitlist-modal-later"

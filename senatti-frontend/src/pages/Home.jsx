@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import Thread from '../components/Thread';
 import LooksGrid from '../components/LooksGrid';
-import Invitation from '../components/Invitation';
 import Reveal from '../components/Reveal';
 import TypewriterHeadline from '../components/TypewriterHeadline';
 import { useMeta } from '../hooks/useMeta';
@@ -36,7 +35,13 @@ export default function Home() {
             {' '}Collection 001
           </p>
           <TypewriterHeadline />
-          <Link to="/collection" className="button light-button">Discover the collection</Link>
+          <button
+            type="button"
+            className="button light-button"
+            onClick={() => window.dispatchEvent(new CustomEvent('senatti:open-waitlist'))}
+          >
+            Join the waitlist
+          </button>
         </div>
         <div className="hero-credit">
           <span>Becoming</span>
@@ -53,7 +58,6 @@ export default function Home() {
           <p className="body-text">
             Our first collection begins with the kaftan. Three silhouettes follow a man from the decision to begin to the clarity that follows.
           </p>
-          <Link className="text-link" to="/house" style={{ marginTop: '1rem' }}>Inside the House</Link>
         </Reveal>
       </section>
 
@@ -63,12 +67,9 @@ export default function Home() {
             <p className="eyebrow">Collection 001</p>
             <h2>Becoming</h2>
           </div>
-          <Link className="text-link" to="/collection">View the collection</Link>
         </Reveal>
         <LooksGrid />
       </section>
-
-      <Invitation />
     </>
   );
 }
