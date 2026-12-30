@@ -62,17 +62,15 @@ export default function Header() {
         </Link>
         <nav className="desktop-links" aria-label="Main navigation">
           <Link to="/" {...(isHome ? { 'aria-current': 'page' } : {})}>Home</Link>
-          <Link to="/collection" {...(isCollection ? { 'aria-current': 'page' } : {})}>Collection</Link>
-          <Link to="/house" {...(isHouse ? { 'aria-current': 'page' } : {})}>The House</Link>
         </nav>
         <div className="mast-actions">
-          <Link
+          <button
+            type="button"
             className="wait-link"
-            to="/waitlist"
-            {...(isWaitlist ? { 'aria-current': 'page' } : {})}
+            onClick={() => window.dispatchEvent(new CustomEvent('senatti:open-waitlist'))}
           >
             Join the waitlist
-          </Link>
+          </button>
           <button
             ref={buttonRef}
             className="menu-toggle"

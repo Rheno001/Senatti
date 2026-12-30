@@ -54,6 +54,12 @@ export default function Waitlist() {
     const look = form.elements.namedItem('look').value;
     const source = look ? `waitlist-${look.toLowerCase()}` : 'waitlist-website';
 
+    const consent = form.elements.marketingConsent?.checked === true;
+    if (!consent) {
+      setFeedback({ type: 'error', message: 'Please confirm your consent to join the waitlist.' });
+      return;
+    }
+
     setLoading(true);
     setFeedback(null);
 
@@ -62,7 +68,7 @@ export default function Waitlist() {
       lastName,
       email,
       source,
-      marketingConsent: false,
+      marketingConsent: true,
     });
 
     setLoading(false);
@@ -203,6 +209,14 @@ export default function Waitlist() {
             <p className="privacy-note">
               Your details are used solely to send you release correspondence from the House.
             </p>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', lineHeight: 1.4, marginTop: '0.75rem' }}>
+              <input type="checkbox" name="marketingConsent" defaultChecked={false} required disabled={loading} style={{ width: 'auto', marginTop: '0.2rem' }} />
+              <span>
+                I agree to receive BECOMING preview and ordering updates in accordance with the{' '}
+                {import.meta.env.DEV ? <Link to="/pages/waitlist-privacy">Waitlist Privacy Notice</Link> : 'Waitlist Privacy Notice'}.
+              </span>
+            </label>
+
             <button
               type="submit"
               className="button dark-button"
@@ -223,6 +237,14 @@ export default function Waitlist() {
               {successMessage ||
                 'Thank you for joining the Senatti waitlist. You will receive private correspondence when new details about Collection 001 are shared.'}
             </p>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', fontSize: '0.88rem', lineHeight: 1.4, marginTop: '0.75rem' }}>
+              <input type="checkbox" name="marketingConsent" defaultChecked={false} required disabled={loading} style={{ width: 'auto', marginTop: '0.2rem' }} />
+              <span>
+                I agree to receive BECOMING preview and ordering updates in accordance with the{' '}
+                {import.meta.env.DEV ? <Link to="/pages/waitlist-privacy">Waitlist Privacy Notice</Link> : 'Waitlist Privacy Notice'}.
+              </span>
+            </label>
+
             <button type="button" id="edit-request" className="text-link" onClick={handleEdit}>
               Use a different email
             </button>

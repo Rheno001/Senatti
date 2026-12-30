@@ -96,6 +96,26 @@ function ProductPage() {
     <section className="shop-detail-copy"><p className="eyebrow">{product.collectionName}</p><h1>{product.name}</h1><p className="shop-detail-price"><Money amount={price} currency={product.currency} /></p><p>{product.story || 'A considered piece from the Senatti collection, thoughtfully made with lasting intention.'}</p>
       {product.variants?.length ? <label className="shop-field">Select size<select value={variant} onChange={(event) => setVariant(event.target.value)}><option value="">Choose a size</option>{product.variants.filter((item) => item.isActive && item.stockQty > item.reservedQty).map((item) => <option key={item.id} value={item.id}>{item.size} ({item.stockQty - item.reservedQty} left)</option>)}</select></label> : <Notice>Availability details are coming soon.</Notice>}
       <button className="button dark-button" type="button" disabled={busy || !variant} onClick={addToBag}>{busy ? 'Adding…' : 'Add to bag'}</button><Notice>{message}</Notice><Link className="shop-back-link" to={shopHref()}>← Back to collection</Link>
+      <div style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid rgba(24,23,21,0.12)', display: 'grid', gap: '1rem' }}>
+        <section>
+          <h2>Fit and measurements</h2>
+          <p>No measurements are needed to pay. After payment, you can send your measurements, ask for help or review a saved profile. We check the top, trouser waist and trouser length separately. You approve the details before we cut.</p>
+        </section>
+        <section>
+          <h2>Delivery</h2>
+          <p>In Nigeria, allow up to 14 calendar days for delivery once we’ve confirmed your payment and you’ve approved your final measurements. If you need the look for a particular date, ask us to confirm it before you pay.</p>
+          <p>Outside Nigeria, contact Client Service before ordering. International shipping is charged separately. Destination duties and taxes may also apply.</p>
+        </section>
+        <section>
+          <h2>Changes and returns</h2>
+          <p>Contact us as soon as you need a change. Once production begins, a change of preference may be difficult to accommodate. If your order is incorrect, faulty or different from the approved details, we’ll help you resolve it. Your legal rights remain protected.</p>
+        </section>
+        <section>
+          <h2>Ordering a gift</h2>
+          <p>We can help you arrange a private fitting for the wearer and keep the receipt with you. Contact us before paying to agree the timing.</p>
+        </section>
+        <p><Link to={shopHref('pages/fit')}>How to measure</Link></p>
+      </div>
     </section>
   </main>;
 }
@@ -147,6 +167,7 @@ function AuthPage({ signup = false }) {
       <label className="shop-field">Password<input name="password" type="password" minLength={12} autoComplete={signup ? 'new-password' : 'current-password'} required value={values.password} onChange={update} /></label>
       <Notice error>{error}</Notice><button className="button dark-button" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button>
     </form>
+    {import.meta.env.DEV && <p className="shop-auth-alt">By continuing, you agree to our <Link to={shopHref('policies/privacy-policy')}>Privacy Policy</Link>.</p>}
     {!signup && <p className="shop-auth-alt"><Link to={shopHref('forgot-password')}>Forgot password?</Link></p>}
     <p className="shop-auth-alt">{signup ? 'Already have an account?' : 'New to Senatti?'} <Link to={shopHref(signup ? 'login' : 'signup')}>{signup ? 'Sign in' : 'Create an account'}</Link></p>
   </main>;
